@@ -47,6 +47,28 @@ export class AuthService {
     };
   }
 
+  private signAccessToken(user: User): string {
+    return jwt.sign(
+      {
+        id: user.id,
+        email: user.email,
+        role: user.role,
+        fullName: user.fullName,
+        salesPrefix: user.salesPrefix,
+      },
+      env.jwtAccessSecret,
+      { expiresIn: env.jwtAccessExpiresIn as jwt.SignOptions['expiresIn'] }
+    );
+  }
+
+  private signRefreshToken(userId: string): string {
+    return jwt.sign(
+      { id: userId },
+      env.jwtRefreshSecret,
+      { expiresIn: env.jwtRefreshExpiresIn as jwt.SignOptions['expiresIn'] }
+    );
+  }
+
   /**
    * 1. ĐĂNG NHẬP & CẤP PHÁT DUAL-TOKEN (Access Token 15m + Refresh Token 7d)
    */
@@ -71,25 +93,9 @@ export class AuthService {
       throw new Error('Email hoặc mật khẩu không chính xác!');
     }
 
-    // Sinh Access Token (15 phút) - Chứa payload danh tính
-    const accessToken = jwt.sign(
-      {
-        id: user.id,
-        email: user.email,
-        role: user.role,
-        fullName: user.fullName,
-        salesPrefix: user.salesPrefix,
-      },
-      env.jwtAccessSecret,
-      { expiresIn: '15m' }
-    );
-
-    // Sinh Refresh Token (7 ngày)
-    const refreshToken = jwt.sign(
-      { id: user.id },
-      env.jwtRefreshSecret,
-      { expiresIn: '7d' }
-    );
+    // Sinh cặp Dual-Token theo cấu hình môi trường
+    const accessToken = this.signAccessToken(user);
+    const refreshToken = this.signRefreshToken(user.id);
 
     // Băm Refresh Token với bcrypt và lưu vào CSDL để đối soát
     user.refreshTokenHash = await bcrypt.hash(refreshToken, 8);
@@ -134,23 +140,8 @@ export class AuthService {
 
     if (isTokenMatch) {
       // CƠ CHẾ XOAY VÒNG (ROTATION): Cấp cặp token hoàn toàn mới
-      const newAccessToken = jwt.sign(
-        {
-          id: user.id,
-          email: user.email,
-          role: user.role,
-          fullName: user.fullName,
-          salesPrefix: user.salesPrefix,
-        },
-        env.jwtAccessSecret,
-        { expiresIn: '15m' }
-      );
-
-      const newRefreshToken = jwt.sign(
-        { id: user.id },
-        env.jwtRefreshSecret,
-        { expiresIn: '7d' }
-      );
+      const newAccessToken = this.signAccessToken(user);
+      const newRefreshToken = this.signRefreshToken(user.id);
 
       // CƠ CHẾ GRACE PERIOD (Ân hạn 20s theo chuẩn Auth0 / RFC 6819):
       // Lưu lại hash của token cũ vừa đổi phòng trường hợp React StrictMode hoặc mạng lag retry
@@ -181,17 +172,7 @@ export class AuthService {
       if (isGraceMatch) {
         // ĐÂY LÀ REQUEST ĐỒNG THỜI HỢP LỆ (Mạng lag retry / React StrictMode / Multi-Tab trong 20s)!
         // Cấp Access Token mới mà KHÔNG thu hồi phiên, bảo toàn quyền truy cập cho user
-        const newAccessToken = jwt.sign(
-          {
-            id: user.id,
-            email: user.email,
-            role: user.role,
-            fullName: user.fullName,
-            salesPrefix: user.salesPrefix,
-          },
-          env.jwtAccessSecret,
-          { expiresIn: '15m' }
-        );
+        const newAccessToken = this.signAccessToken(user);
 
         return {
           accessToken: newAccessToken,
@@ -332,23 +313,8 @@ export class AuthService {
     user.updatedAt = new Date().toISOString();
 
     // Tự động cấp cặp token để đăng nhập ngay sau khi kích hoạt
-    const accessToken = jwt.sign(
-      {
-        id: user.id,
-        email: user.email,
-        role: user.role,
-        fullName: user.fullName,
-        salesPrefix: user.salesPrefix,
-      },
-      env.jwtAccessSecret,
-      { expiresIn: '15m' }
-    );
-
-    const refreshToken = jwt.sign(
-      { id: user.id },
-      env.jwtRefreshSecret,
-      { expiresIn: '7d' }
-    );
+    const accessToken = this.signAccessToken(user);
+    const refreshToken = this.signRefreshToken(user.id);
 
     user.refreshTokenHash = await bcrypt.hash(refreshToken, 8);
     await this.userRepo.save(user);
