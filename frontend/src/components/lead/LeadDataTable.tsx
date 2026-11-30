@@ -8,6 +8,7 @@
  */
 
 import React, { useState, useEffect, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Search,
   Filter,
@@ -29,6 +30,7 @@ import {
   Share2,
   MapPin,
   FileSpreadsheet,
+  Download,
 } from 'lucide-react';
 import { leadApi, extractApiErrorMessage } from '../../services/lead.api';
 import {
@@ -51,6 +53,16 @@ import { LostReasonModal } from './LostReasonModal';
 import { LeadDetailModal } from './LeadDetailModal';
 import { LeadEditModal } from './LeadEditModal';
 import { getLocalDateString } from '@/lib/utils';
+import { exportLeadsToExcel } from '../../utils/excelLeadParser';
+
+const VALID_SHEETS: LeadSheetKey[] = ['NEW', 'FOLLOW_UP', 'CLOSED'];
+const VALID_SCHEDULES: LeadScheduleFilter[] = ['ALL', 'TODAY', 'OVERDUE', 'UPCOMING', 'UNSCHEDULED'];
+
+const parseValidSheet = (raw: string | null): LeadSheetKey =>
+  raw && VALID_SHEETS.includes(raw as LeadSheetKey) ? (raw as LeadSheetKey) : 'NEW';
+
+const parseValidSchedule = (raw: string | null): LeadScheduleFilter =>
+  raw && VALID_SCHEDULES.includes(raw as LeadScheduleFilter) ? (raw as LeadScheduleFilter) : 'ALL';
 
 interface LeadDataTableProps {
   onOpenAddModal?: () => void;
@@ -72,6 +84,7 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
   onLeadsLoaded,
 }) => {
   const toast = useToast();
+  const [searchParams, setSearchParams] = useSearchParams();
   const today = getLocalDateString();
 
   const getQuickDate = (daysToAdd: number): string => {
@@ -88,12 +101,39 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
   const [totalPages, setTotalPages] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
 
-  // State bộ lọc, Sheet & tìm kiếm
+  // State bộ lọc, Sheet & tìm kiếm (khởi tạo trực tiếp từ URL Query Params nếu có)
   const [searchKeyword, setSearchKeyword] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [activeSheet, setActiveSheet] = useState<LeadSheetKey>('NEW');
-  const [scheduleFilter, setScheduleFilter] = useState<LeadScheduleFilter>('ALL');
+  const [activeSheet, setActiveSheet] = useState<LeadSheetKey>(() =>
+    parseValidSheet(searchParams.get('sheet'))
+  );
+  const [scheduleFilter, setScheduleFilter] = useState<LeadScheduleFilter>(() =>
+    parseValidSchedule(searchParams.get('schedule'))
+  );
   const [stateFilter, setStateFilter] = useState<string>('ALL');
+
+  const updateUrlFilters = useCallback(
+    (nextSheet: LeadSheetKey, nextSchedule: LeadScheduleFilter) => {
+      const nextParams = new URLSearchParams(searchParams);
+      if (nextSheet === 'NEW') nextParams.delete('sheet');
+      else nextParams.set('sheet', nextSheet);
+
+      if (nextSchedule === 'ALL') nextParams.delete('schedule');
+      else nextParams.set('schedule', nextSchedule);
+
+      setSearchParams(nextParams, { replace: true });
+    },
+    [searchParams, setSearchParams]
+  );
+
+  // Đồng bộ nếu URL thay đổi từ bên ngoài (Back/Forward hoặc deep-link mới)
+  useEffect(() => {
+    const urlSheet = parseValidSheet(searchParams.get('sheet'));
+    const urlSchedule = parseValidSchedule(searchParams.get('schedule'));
+
+    setActiveSheet((prev) => (prev !== urlSheet ? urlSheet : prev));
+    setScheduleFilter((prev) => (prev !== urlSchedule ? urlSchedule : prev));
+  }, [searchParams]);
   const [sheetCounts, setSheetCounts] = useState<LeadSheetCounts>({
     NEW: 0,
     FOLLOW_UP: 0,
@@ -122,6 +162,9 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
   // State copy số điện thoại
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
+  // State đang xuất Excel
+  const [isExporting, setIsExporting] = useState(false);
+
   // Debounce tìm kiếm 300ms
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -138,28 +181,35 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
     return () => window.removeEventListener('click', handleClickOutside);
   }, []);
 
+  // Build params bộ lọc hiện tại (dùng chung cho fetchLeads và Export Excel)
+  const buildFilterParams = useCallback((): Omit<GetLeadsParams, 'page' | 'limit'> => {
+    const params: Omit<GetLeadsParams, 'page' | 'limit'> = {
+      sheet: activeSheet,
+      todayDate: today,
+    };
+
+    if (debouncedSearch) {
+      params.search = debouncedSearch;
+    }
+    if (stateFilter !== 'ALL') {
+      params.state = stateFilter;
+    }
+    if (scheduleFilter !== 'ALL') {
+      params.schedule = scheduleFilter;
+    }
+
+    return params;
+  }, [activeSheet, debouncedSearch, scheduleFilter, stateFilter, today]);
+
   // Lấy dữ liệu từ API theo Sheet & bộ lọc hiện tại
   const fetchLeads = useCallback(async () => {
     setIsLoading(true);
     try {
-      const params: GetLeadsParams = {
+      const res = await leadApi.getLeads({
         page,
         limit,
-        sheet: activeSheet,
-        todayDate: today,
-      };
-
-      if (debouncedSearch) {
-        params.search = debouncedSearch;
-      }
-      if (stateFilter !== 'ALL') {
-        params.state = stateFilter;
-      }
-      if (scheduleFilter !== 'ALL') {
-        params.schedule = scheduleFilter;
-      }
-
-      const res = await leadApi.getLeads(params);
+        ...buildFilterParams(),
+      });
       const loadedItems = res.items || [];
       setLeads(loadedItems);
       onLeadsLoaded?.(loadedItems);
@@ -174,7 +224,27 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
     } finally {
       setIsLoading(false);
     }
-  }, [page, limit, activeSheet, debouncedSearch, scheduleFilter, stateFilter, today]);
+  }, [page, limit, buildFilterParams]);
+
+  // Xuất toàn bộ leads theo bộ lọc hiện tại ra file Excel (.xlsx)
+  const handleExportExcel = async () => {
+    if (isExporting) return;
+    setIsExporting(true);
+    try {
+      const items = await leadApi.getAllLeadsForExport(buildFilterParams());
+      if (items.length === 0) {
+        toast.info('Không có dữ liệu phù hợp bộ lọc để xuất Excel!');
+        return;
+      }
+      exportLeadsToExcel(items, 'Skipli_Sales_Leads');
+      toast.success(`Đã xuất thành công ${items.length} nhà hàng ra file Excel!`);
+    } catch (err: any) {
+      console.error('Lỗi xuất Excel:', err);
+      toast.error(extractApiErrorMessage(err, 'Xuất file Excel thất bại!'));
+    } finally {
+      setIsExporting(false);
+    }
+  };
 
   // Kích hoạt fetch khi dependencies hoặc refreshTrigger thay đổi
   useEffect(() => {
@@ -349,10 +419,10 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
         prev.map((item) =>
           item.id === lead.id
             ? {
-                ...item,
-                callCount: newCount,
-                ...(isLogCall ? { lastCallDate: today } : {}),
-              }
+              ...item,
+              callCount: newCount,
+              ...(isLogCall ? { lastCallDate: today } : {}),
+            }
             : item
         )
       );
@@ -426,8 +496,10 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
             <select
               value={scheduleFilter}
               onChange={(e) => {
-                setScheduleFilter(e.target.value as LeadScheduleFilter);
+                const nextSchedule = e.target.value as LeadScheduleFilter;
+                setScheduleFilter(nextSchedule);
                 setPage(1);
+                updateUrlFilters(activeSheet, nextSchedule);
               }}
               className="pl-8 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 shadow-2xs cursor-pointer appearance-none"
             >
@@ -457,6 +529,22 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
             title="Tải lại danh sách và cập nhật chỉ số"
           >
             <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin text-sky-600' : ''}`} />
+          </button>
+
+          {/* Nút Export Excel */}
+          <button
+            type="button"
+            onClick={handleExportExcel}
+            disabled={isExporting}
+            className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:border-sky-400 hover:text-sky-700 disabled:opacity-50 text-slate-700 text-xs font-bold shadow-2xs flex items-center gap-1.5 transition-colors cursor-pointer"
+            title="Xuất toàn bộ danh sách khớp bộ lọc hiện tại ra file Excel"
+          >
+            {isExporting ? (
+              <Loader2 className="w-4 h-4 animate-spin text-sky-600" />
+            ) : (
+              <Download className="w-4 h-4 text-sky-600" />
+            )}
+            <span>Export Excel</span>
           </button>
 
           {/* Nút Import Excel */}
@@ -496,6 +584,7 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
           onChangeSheet={(nextSheet) => {
             setActiveSheet(nextSheet);
             setPage(1);
+            updateUrlFilters(nextSheet, scheduleFilter);
           }}
         />
 
@@ -503,9 +592,9 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-slate-100 bg-[#FAF8F5]/80 text-[11px] font-bold uppercase tracking-wider text-slate-400 select-none">
-                <th className="px-6 py-4">Nhà Hàng & Mã Lead</th>
+                <th className="px-6 py-4">Mã Lead</th>
                 <th className="px-4 py-4">Khu Vực</th>
-                <th className="px-4 py-4">Hotline & Chủ Quán</th>
+                <th className="px-4 py-4">Hotline</th>
                 <th className="px-4 py-4 text-center">STATUS</th>
                 <th className="px-4 py-4">Lịch Hẹn Gọi Tiếp Theo</th>
                 <th className="px-4 py-4">Ghi Chú</th>
@@ -545,9 +634,8 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
                   return (
                     <tr
                       key={lead.id}
-                      className={`hover:bg-slate-50/70 transition-colors group cursor-pointer ${
-                        isRowSelected ? 'bg-sky-50/80 ring-1 ring-inset ring-sky-200' : ''
-                      }`}
+                      className={`hover:bg-slate-50/70 transition-colors group cursor-pointer ${isRowSelected ? 'bg-sky-50/80 ring-1 ring-inset ring-sky-200' : ''
+                        }`}
                       onClick={() => setDetailModalLead(lead)}
                     >
                       {/* Cột 1: Tên quán & Mã Lead */}
@@ -649,8 +737,8 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
                           {activeStatusDropdownId === lead.id && (
                             <div
                               className={`absolute left-1/2 -translate-x-1/2 z-30 w-40 bg-white rounded-xl shadow-xl border border-slate-200/90 py-1.5 animate-scale-in text-xs ${index >= leads.length - 2 && leads.length > 2
-                                  ? 'bottom-full mb-1.5'
-                                  : 'top-full mt-1.5'
+                                ? 'bottom-full mb-1.5'
+                                : 'top-full mt-1.5'
                                 }`}
                             >
                               <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100 mb-1 text-left">
@@ -725,26 +813,24 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
                             title="Nhấp để đổi ngày hẹn gọi lại"
                           >
                             <Calendar
-                              className={`w-3.5 h-3.5 shrink-0 ${
-                                isOverdue
-                                  ? 'text-rose-500'
-                                  : isTodayCall
-                                    ? 'text-amber-500'
-                                    : lead.nextCallDate
-                                      ? 'text-sky-600'
-                                      : 'text-slate-400'
-                              }`}
+                              className={`w-3.5 h-3.5 shrink-0 ${isOverdue
+                                ? 'text-rose-500'
+                                : isTodayCall
+                                  ? 'text-amber-500'
+                                  : lead.nextCallDate
+                                    ? 'text-sky-600'
+                                    : 'text-slate-400'
+                                }`}
                             />
                             <span
-                              className={`font-semibold text-xs ${
-                                isOverdue
-                                  ? 'text-rose-600 font-bold'
-                                  : isTodayCall
-                                    ? 'text-amber-700 font-bold'
-                                    : lead.nextCallDate
-                                      ? 'text-slate-800'
-                                      : 'text-slate-400 italic'
-                              }`}
+                              className={`font-semibold text-xs ${isOverdue
+                                ? 'text-rose-600 font-bold'
+                                : isTodayCall
+                                  ? 'text-amber-700 font-bold'
+                                  : lead.nextCallDate
+                                    ? 'text-slate-800'
+                                    : 'text-slate-400 italic'
+                                }`}
                             >
                               {lead.nextCallDate ? lead.nextCallDate : 'Chưa đặt lịch'}
                               {isTodayCall && ' (Hôm nay)'}
@@ -756,11 +842,10 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
                           {/* Floating Popover Chọn Lịch Hẹn Nhanh */}
                           {activeDateLeadId === lead.id && (
                             <div
-                              className={`absolute left-0 z-30 w-56 bg-white rounded-2xl shadow-xl border border-slate-200/90 p-3 animate-scale-in text-xs ${
-                                index >= leads.length - 2 && leads.length > 2
-                                  ? 'bottom-full mb-1.5'
-                                  : 'top-full mt-1.5'
-                              }`}
+                              className={`absolute left-0 z-30 w-56 bg-white rounded-2xl shadow-xl border border-slate-200/90 p-3 animate-scale-in text-xs ${index >= leads.length - 2 && leads.length > 2
+                                ? 'bottom-full mb-1.5'
+                                : 'top-full mt-1.5'
+                                }`}
                             >
                               <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100 pb-1.5 mb-2">
                                 Đặt Lịch Gọi Lại
@@ -876,16 +961,14 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
                       {/* Cột 6: Ghi Chú Mới Nhất + Nút Cây Bút Mở Timeline */}
                       <td className="px-4 py-4" onClick={(e) => e.stopPropagation()}>
                         <div
-                          className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border max-w-[210px] ${
-                            isRowSelected
-                              ? 'bg-sky-50/90 border-sky-300'
-                              : 'bg-slate-50/80 border-slate-200/80'
-                          }`}
+                          className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border max-w-[210px] ${isRowSelected
+                            ? 'bg-sky-50/90 border-sky-300'
+                            : 'bg-slate-50/80 border-slate-200/80'
+                            }`}
                         >
                           <span
-                            className={`text-[11px] truncate ${
-                              lead.latestNote ? 'text-slate-700 font-medium' : 'text-slate-400 italic'
-                            }`}
+                            className={`text-[11px] truncate ${lead.latestNote ? 'text-slate-700 font-medium' : 'text-slate-400 italic'
+                              }`}
                             title={lead.latestNote || 'Chưa có ghi chú'}
                           >
                             {lead.latestNote || 'Chưa có ghi chú'}
@@ -894,11 +977,10 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
                             <button
                               type="button"
                               onClick={() => onSelectLead(lead)}
-                              className={`p-1 rounded-lg transition-colors cursor-pointer shrink-0 ${
-                                isRowSelected
-                                  ? 'bg-sky-600 text-white'
-                                  : 'text-slate-400 hover:text-sky-600 hover:bg-white'
-                              }`}
+                              className={`p-1 rounded-lg transition-colors cursor-pointer shrink-0 ${isRowSelected
+                                ? 'bg-sky-600 text-white'
+                                : 'text-slate-400 hover:text-sky-600 hover:bg-white'
+                                }`}
                               title="Mở Timeline & Ghi chú cuộc gọi"
                             >
                               <Pencil className="w-3.5 h-3.5" />

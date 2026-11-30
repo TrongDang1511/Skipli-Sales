@@ -8,6 +8,7 @@
  */
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Search,
   Filter,
@@ -27,14 +28,29 @@ import {
   ChevronLeft,
   ChevronRight,
   FileSpreadsheet,
+  Download,
 } from 'lucide-react';
 import { leadApi, extractApiErrorMessage } from '../../services/lead.api';
 import { authApi, UserProfile } from '../../services/auth.api';
-import { Lead, LEAD_STATUS_CONFIG, US_STATES } from '../../types/lead.types';
+import { Lead, LeadStatus, LEAD_STATUS_CONFIG, US_STATES } from '../../types/lead.types';
 import { useToast } from '../../contexts/ToastContext';
 import { AdminAssignDropdown } from './AdminAssignDropdown';
 import { LeadDetailModal } from './LeadDetailModal';
 import { LeadEditModal } from './LeadEditModal';
+import { exportLeadsToExcel } from '../../utils/excelLeadParser';
+
+const VALID_STATUSES: LeadStatus[] = [
+  'NEW',
+  'CALLING',
+  'LOW_INTERESTED',
+  'HIGH_INTERESTED',
+  'HOT_LEAD',
+  'WON',
+  'LOST',
+];
+
+const parseValidStatus = (raw: string | null): string =>
+  raw && VALID_STATUSES.includes(raw as LeadStatus) ? raw : 'ALL';
 
 interface AdminLeadDataTableProps {
   onOpenAddModal?: () => void;
@@ -60,6 +76,7 @@ export const AdminLeadDataTable: React.FC<AdminLeadDataTableProps> = ({
   onSelectLead,
 }) => {
   const toast = useToast();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   // State danh sách & phân trang
   const [leads, setLeads] = useState<Lead[]>([]);
@@ -68,16 +85,44 @@ export const AdminLeadDataTable: React.FC<AdminLeadDataTableProps> = ({
   const limit = 25;
   const [totalPages, setTotalPages] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
 
   // State danh sách nhân viên Sales để phân bổ
   const [salesList, setSalesList] = useState<UserProfile[]>([]);
 
-  // State bộ lọc
+  // State bộ lọc (khởi tạo trực tiếp từ URL Query Params nếu có)
   const [searchKeyword, setSearchKeyword] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [statusFilter, setStatusFilter] = useState<string>(() =>
+    parseValidStatus(searchParams.get('status'))
+  );
   const [stateFilter, setStateFilter] = useState<string>('ALL');
-  const [salesFilter, setSalesFilter] = useState<string>('ALL');
+  const [salesFilter, setSalesFilter] = useState<string>(
+    () => searchParams.get('assignedTo')?.trim() || 'ALL'
+  );
+
+  const updateUrlFilters = useCallback(
+    (nextStatus: string, nextAssigned: string) => {
+      const nextParams = new URLSearchParams(searchParams);
+      if (nextStatus === 'ALL') nextParams.delete('status');
+      else nextParams.set('status', nextStatus);
+
+      if (nextAssigned === 'ALL') nextParams.delete('assignedTo');
+      else nextParams.set('assignedTo', nextAssigned);
+
+      setSearchParams(nextParams, { replace: true });
+    },
+    [searchParams, setSearchParams]
+  );
+
+  // Đồng bộ nếu URL thay đổi từ bên ngoài (Back/Forward hoặc deep-link mới)
+  useEffect(() => {
+    const urlStatus = parseValidStatus(searchParams.get('status'));
+    const urlAssigned = searchParams.get('assignedTo')?.trim() || 'ALL';
+
+    setStatusFilter((prev) => (prev !== urlStatus ? urlStatus : prev));
+    setSalesFilter((prev) => (prev !== urlAssigned ? urlAssigned : prev));
+  }, [searchParams]);
 
   // Chỉ đồng bộ bộ lọc từ trang cha khi người dùng chủ động nhấp vào thẻ KPI
   const lastHandledFilterTickRef = useRef(0);
@@ -86,9 +131,11 @@ export const AdminLeadDataTable: React.FC<AdminLeadDataTableProps> = ({
       return;
     }
     lastHandledFilterTickRef.current = externalFilterTrigger;
-    setSalesFilter(externalSalesFilter || 'ALL');
+    const nextAssigned = externalSalesFilter || 'ALL';
+    setSalesFilter(nextAssigned);
     setPage(1);
-  }, [externalFilterTrigger, externalSalesFilter]);
+    updateUrlFilters(statusFilter, nextAssigned);
+  }, [externalFilterTrigger, externalSalesFilter, statusFilter, updateUrlFilters]);
 
   // State chọn nhiều (Bulk Selection) & Toolbar Inline Assignment
   const [selectedLeadIds, setSelectedLeadIds] = useState<string[]>([]);
@@ -121,6 +168,16 @@ export const AdminLeadDataTable: React.FC<AdminLeadDataTableProps> = ({
     return () => clearTimeout(timer);
   }, [searchKeyword]);
 
+  const buildFilterParams = useCallback(
+    () => ({
+      status: statusFilter !== 'ALL' ? (statusFilter as any) : undefined,
+      state: stateFilter !== 'ALL' ? stateFilter : undefined,
+      search: debouncedSearch || undefined,
+      assignedTo: salesFilter !== 'ALL' ? salesFilter : undefined,
+    }),
+    [statusFilter, stateFilter, debouncedSearch, salesFilter]
+  );
+
   // Tải dữ liệu Leads toàn công ty
   const fetchLeads = useCallback(async () => {
     setIsLoading(true);
@@ -128,10 +185,7 @@ export const AdminLeadDataTable: React.FC<AdminLeadDataTableProps> = ({
       const res = await leadApi.getLeads({
         page,
         limit,
-        status: statusFilter !== 'ALL' ? (statusFilter as any) : undefined,
-        state: stateFilter !== 'ALL' ? stateFilter : undefined,
-        search: debouncedSearch || undefined,
-        assignedTo: salesFilter !== 'ALL' ? salesFilter : undefined,
+        ...buildFilterParams(),
       });
 
       setLeads(res.items || []);
@@ -142,7 +196,25 @@ export const AdminLeadDataTable: React.FC<AdminLeadDataTableProps> = ({
     } finally {
       setIsLoading(false);
     }
-  }, [page, statusFilter, stateFilter, debouncedSearch, salesFilter]);
+  }, [page, buildFilterParams]);
+
+  const handleExportExcel = async () => {
+    if (isExporting) return;
+    setIsExporting(true);
+    try {
+      const items = await leadApi.getAllLeadsForExport(buildFilterParams());
+      if (items.length === 0) {
+        toast.error('Không có nhà hàng nào khớp bộ lọc để xuất Excel!');
+        return;
+      }
+      exportLeadsToExcel(items, 'Skipli_Admin_Leads');
+      toast.success(`Đã xuất ${items.length} nhà hàng ra file Excel!`);
+    } catch (err: any) {
+      toast.error(extractApiErrorMessage(err, 'Xuất file Excel thất bại!'));
+    } finally {
+      setIsExporting(false);
+    }
+  };
 
   useEffect(() => {
     fetchLeads();
@@ -257,9 +329,11 @@ export const AdminLeadDataTable: React.FC<AdminLeadDataTableProps> = ({
             <select
               value={salesFilter}
               onChange={(e) => {
-                setSalesFilter(e.target.value);
+                const nextAssigned = e.target.value;
+                setSalesFilter(nextAssigned);
                 onClearExternalFilter?.();
                 setPage(1);
+                updateUrlFilters(statusFilter, nextAssigned);
               }}
               className={`pl-8 pr-3 py-2 border rounded-xl text-xs font-bold focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 shadow-2xs cursor-pointer appearance-none ${
                 salesFilter === 'UNASSIGNED'
@@ -283,8 +357,10 @@ export const AdminLeadDataTable: React.FC<AdminLeadDataTableProps> = ({
             <select
               value={statusFilter}
               onChange={(e) => {
-                setStatusFilter(e.target.value);
+                const nextStatus = e.target.value;
+                setStatusFilter(nextStatus);
                 setPage(1);
+                updateUrlFilters(nextStatus, salesFilter);
               }}
               className="pl-8 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 shadow-2xs cursor-pointer appearance-none"
             >
@@ -312,6 +388,22 @@ export const AdminLeadDataTable: React.FC<AdminLeadDataTableProps> = ({
             title="Tải lại danh sách và đồng bộ chỉ số KPI"
           >
             <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin text-sky-600' : ''}`} />
+          </button>
+
+          {/* Nút Export Excel */}
+          <button
+            type="button"
+            onClick={handleExportExcel}
+            disabled={isExporting}
+            className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:border-sky-400 hover:text-sky-700 disabled:opacity-50 text-slate-700 text-xs font-bold shadow-2xs flex items-center gap-1.5 transition-colors cursor-pointer"
+            title="Xuất toàn bộ danh sách khớp bộ lọc hiện tại ra file Excel"
+          >
+            {isExporting ? (
+              <Loader2 className="w-4 h-4 animate-spin text-sky-600" />
+            ) : (
+              <Download className="w-4 h-4 text-sky-600" />
+            )}
+            <span>Export Excel</span>
           </button>
 
           {/* Nút Import Excel */}

@@ -21,11 +21,6 @@ import {
   LabelList,
 } from 'recharts';
 import {
-  DollarSign,
-  Flame,
-  AlertTriangle,
-  PhoneCall,
-  RefreshCw,
   ArrowRight,
   Loader2,
   UserX,
@@ -51,13 +46,8 @@ import { getLocalDateString } from '@/lib/utils';
 import { leadApi, extractApiErrorMessage } from '../services/lead.api';
 import { AdminDashboardResponse, DashboardPeriod } from '../types/lead.types';
 import { useToast } from '../contexts/ToastContext';
-
-const PERIOD_OPTIONS: Array<{ value: DashboardPeriod; label: string }> = [
-  { value: 'today', label: 'Hôm nay' },
-  { value: '7d', label: '7 ngày' },
-  { value: '30d', label: '30 ngày' },
-  { value: 'all', label: 'Tất cả' },
-];
+import { PageHeader } from '../components/layout/AppShell';
+import { KpiMetricCard, PeriodFilterBar } from '../components/common/KpiMetricCard';
 
 const FUNNEL_COLORS: Record<string, string> = {
   NEW: '#0284c7',
@@ -124,60 +114,28 @@ export const AdminDashboardPage: React.FC = () => {
   }, [loadDashboard]);
 
   const funnelData =
-    data?.funnel.map((item, idx) => ({
+    data?.funnel.map((item) => ({
       ...item,
       displayLabel:
-        idx === 0 ? `${item.count}` : `${item.count} (${item.conversionFromPrev}%)`,
+        item.count > 0 ? `${item.count} (${item.conversionFromPrev}%)` : '0',
       fill: FUNNEL_COLORS[item.status] || '#0284c7',
     })) || [];
 
   return (
-    <div className="flex-1 flex flex-col min-w-0 bg-[#FAF8F5]">
-      {/* HEADER */}
-      <header className="bg-white border-b border-slate-200/80 px-6 sm:px-8 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 sticky top-0 z-20 shadow-2xs">
-        <div>
-          <div className="flex items-center gap-2 text-xs text-slate-400 font-medium mb-0.5">
-            <span>Bàn Làm Việc</span>
-            <span>/</span>
-            <span className="text-slate-600 font-semibold">Dashboard Quản Trị</span>
-          </div>
-          <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-            Tổng Quan Kinh Doanh
-          </h1>
-        </div>
-
-        {/* Bộ lọc kỳ & Làm mới */}
-        <div className="flex items-center gap-2 flex-wrap">
-          <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 border border-slate-200/80">
-            {PERIOD_OPTIONS.map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                onClick={() => setPeriod(opt.value)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                  period === opt.value
-                    ? 'bg-white text-slate-900 shadow-2xs'
-                    : 'text-slate-500 hover:text-slate-800'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={loadDashboard}
-            disabled={isLoading}
-            className="rounded-xl border-slate-200 bg-white text-xs font-bold gap-1.5 h-9"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin text-sky-600' : ''}`} />
-            <span>Làm mới</span>
-          </Button>
-        </div>
-      </header>
+    <div className="flex-1 flex flex-col min-w-0">
+      <PageHeader
+        breadcrumbs={['Bàn Làm Việc', 'Dashboard Quản Trị']}
+        title="Tổng Quan Kinh Doanh"
+        subtitle="Theo dõi doanh thu chốt deal, phễu trạng thái và các Lead cần phân bổ"
+        actions={
+          <PeriodFilterBar
+            period={period}
+            onPeriodChange={setPeriod}
+            onRefresh={loadDashboard}
+            isLoading={isLoading}
+          />
+        }
+      />
 
       {/* MAIN CONTENT */}
       <main className="p-6 sm:p-8 space-y-6">
@@ -188,95 +146,71 @@ export const AdminDashboardPage: React.FC = () => {
           </div>
         ) : data ? (
           <>
-            {/* HÀNG 1: 4 THẺ KPI NGẮN GỌN */}
+            {/* HÀNG 1: 4 THẺ KPI (Doanh Thu Won làm Anchor Deep Navy) */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <Card className="rounded-3xl border-slate-200/80 shadow-xs bg-white">
-                <CardContent className="p-5 flex items-center justify-between gap-3">
-                  <div className="space-y-1">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                      DOANH THU WON
-                    </span>
-                    <div className="text-2xl font-black text-emerald-600 font-mono">
-                      ${data.kpis.wonRevenue.toLocaleString()}
-                    </div>
-                    <div className="text-[11px] text-slate-500 font-medium">
-                      <strong className="text-slate-800">{data.kpis.wonCount}</strong> deal chốt
-                    </div>
-                  </div>
-                  <div className="w-11 h-11 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-                    <DollarSign className="w-5 h-5" />
-                  </div>
-                </CardContent>
-              </Card>
+              <KpiMetricCard
+                tone="navy"
+                label="DOANH THU WON"
+                value={`$${data.kpis.wonRevenue.toLocaleString()}`}
+                subtext={
+                  <span>
+                    <strong className="text-emerald-300">{data.kpis.wonCount}</strong> deal chốt
+                  </span>
+                }
+              />
 
-              <Card className="rounded-3xl border-slate-200/80 shadow-xs bg-white">
-                <CardContent className="p-5 flex items-center justify-between gap-3">
-                  <div className="space-y-1">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                      LEAD ĐANG MỞ
-                    </span>
-                    <div className="text-2xl font-black text-slate-900">
-                      {data.kpis.pipelineTotal.toLocaleString()}
-                    </div>
-                    <div className="text-[11px] text-slate-500 font-medium flex items-center gap-1.5 flex-wrap">
-                      <span>{data.kpis.newCount} New</span>
-                      <span>•</span>
-                      <span>{data.kpis.followUpCount} Follow-Up</span>
-                      <span>•</span>
-                      <span className="text-rose-600 font-bold">{data.kpis.hotLeadCount} Hot</span>
-                    </div>
-                  </div>
-                  <div className="w-11 h-11 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
-                    <Flame className="w-5 h-5" />
-                  </div>
-                </CardContent>
-              </Card>
+              <KpiMetricCard
+                tone="sky"
+                label="LEAD ĐANG MỞ"
+                value={data.kpis.pipelineTotal.toLocaleString()}
+                subtext={
+                  <span className="flex items-center gap-1.5 flex-wrap">
+                    <span>{data.kpis.newCount} New</span>
+                    <span>•</span>
+                    <span>{data.kpis.followUpCount} Follow-Up</span>
+                    <span>•</span>
+                    <span className="text-rose-600 font-bold">{data.kpis.hotLeadCount} Hot</span>
+                  </span>
+                }
+              />
 
-              <Card className="rounded-3xl border-slate-200/80 shadow-xs bg-white">
-                <CardContent className="p-5 flex items-center justify-between gap-3">
-                  <div className="space-y-1">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                      CHƯA GIAO & QUÁ HẠN
+              <KpiMetricCard
+                tone={data.kpis.overdueCount > 0 ? 'rose' : 'amber'}
+                onClick={() => navigate('/leads?assignedTo=UNASSIGNED')}
+                label="CHƯA GIAO & QUÁ HẠN"
+                value={
+                  <>
+                    <span className="text-amber-600">{data.kpis.unassignedCount}</span>
+                    <span className="text-sm font-bold text-slate-300 mx-1">/</span>
+                    <span className="text-rose-600">{data.kpis.overdueCount}</span>
+                  </>
+                }
+                subtext={
+                  <span>
+                    {data.kpis.unassignedCount} chưa giao •{' '}
+                    <span className="text-rose-600 font-semibold">
+                      {data.kpis.overdueCount} quá hạn
                     </span>
-                    <div className="text-2xl font-black text-amber-600">
-                      {data.kpis.unassignedCount}{' '}
-                      <span className="text-sm font-bold text-slate-400">/</span>{' '}
-                      <span className="text-rose-600">{data.kpis.overdueCount}</span>
-                    </div>
-                    <div className="text-[11px] text-slate-500 font-medium">
-                      {data.kpis.unassignedCount} chưa giao •{' '}
-                      <span className="text-rose-600 font-semibold">{data.kpis.overdueCount} quá hạn</span>
-                    </div>
-                  </div>
-                  <div className="w-11 h-11 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-                    <AlertTriangle className="w-5 h-5" />
-                  </div>
-                </CardContent>
-              </Card>
+                  </span>
+                }
+              />
 
-              <Card className="rounded-3xl border-slate-200/80 shadow-xs bg-white">
-                <CardContent className="p-5 flex items-center justify-between gap-3">
-                  <div className="space-y-1">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                      TỔNG CUỘC GỌI
-                    </span>
-                    <div className="text-2xl font-black text-sky-600">
-                      {data.kpis.totalCalls.toLocaleString()}
-                    </div>
-                    <div className="text-[11px] text-slate-500 font-medium">
-                      Nghe máy: <strong className="text-emerald-700">{data.kpis.answeredRate}%</strong> ({data.kpis.answeredCount})
-                    </div>
-                  </div>
-                  <div className="w-11 h-11 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
-                    <PhoneCall className="w-5 h-5" />
-                  </div>
-                </CardContent>
-              </Card>
+              <KpiMetricCard
+                tone="emerald"
+                label="TỔNG CUỘC GỌI"
+                value={data.kpis.totalCalls.toLocaleString()}
+                subtext={
+                  <span>
+                    Nghe máy: <strong className="text-emerald-700">{data.kpis.answeredRate}%</strong>{' '}
+                    ({data.kpis.answeredCount})
+                  </span>
+                }
+              />
             </div>
 
             {/* HÀNG 2: PHỄU 7 TRẠNG THÁI (7 CỘT) & KẾT QUẢ CUỘC GỌI (5 CỘT) */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-              <Card className="lg:col-span-7 rounded-3xl border-slate-200/80 shadow-xs bg-white">
+              <Card className="lg:col-span-7 rounded-2xl border-slate-200/90 shadow-xs bg-white">
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm font-black text-slate-900">
                     Phễu 7 Trạng Thái
@@ -320,7 +254,7 @@ export const AdminDashboardPage: React.FC = () => {
                 </CardContent>
               </Card>
 
-              <Card className="lg:col-span-5 rounded-3xl border-slate-200/80 shadow-xs bg-white">
+              <Card className="lg:col-span-5 rounded-2xl border-slate-200/90 shadow-xs bg-white">
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm font-black text-slate-900">
                     Kết Quả Cuộc Gọi
@@ -385,7 +319,7 @@ export const AdminDashboardPage: React.FC = () => {
 
             {/* HÀNG 3: HIỆU SUẤT SALES (7 CỘT) & LÝ DO LOST (5 CỘT) */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-              <Card className="lg:col-span-7 rounded-3xl border-slate-200/80 shadow-xs bg-white">
+              <Card className="lg:col-span-7 rounded-2xl border-slate-200/90 shadow-xs bg-white">
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm font-black text-slate-900">
                     Hiệu Suất Sales
@@ -464,7 +398,7 @@ export const AdminDashboardPage: React.FC = () => {
                 </CardContent>
               </Card>
 
-              <Card className="lg:col-span-5 rounded-3xl border-slate-200/80 shadow-xs bg-white">
+              <Card className="lg:col-span-5 rounded-2xl border-slate-200/90 shadow-xs bg-white">
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm font-black text-slate-900">
                     Lý Do Mất Khách (Lost)
@@ -514,7 +448,7 @@ export const AdminDashboardPage: React.FC = () => {
 
             {/* HÀNG 4: ACTION QUEUE */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-              <Card className="rounded-3xl border-slate-200/80 shadow-xs bg-white">
+              <Card className="rounded-2xl border-slate-200/90 shadow-xs bg-white">
                 <CardHeader className="pb-3 flex flex-row items-center justify-between gap-2">
                   <CardTitle className="text-sm font-black text-slate-900 flex items-center gap-2">
                     <UserX className="w-4 h-4 text-amber-600" />
@@ -526,8 +460,8 @@ export const AdminDashboardPage: React.FC = () => {
                   <Button
                     type="button"
                     size="sm"
-                    onClick={() => navigate('/leads')}
-                    className="rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold gap-1 shrink-0"
+                    onClick={() => navigate('/leads?assignedTo=UNASSIGNED')}
+                    className="rounded-xl bg-[#071E3D] hover:bg-[#0B2D55] text-white text-xs font-bold gap-1 shrink-0 cursor-pointer"
                   >
                     <span>Phân bổ</span>
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -543,7 +477,7 @@ export const AdminDashboardPage: React.FC = () => {
                       {data.actionQueue.unassignedQueue.map((item) => (
                         <div
                           key={item.id}
-                          onClick={() => navigate('/leads')}
+                          onClick={() => navigate('/leads?assignedTo=UNASSIGNED')}
                           className="py-2.5 flex items-center justify-between gap-3 hover:bg-slate-50/80 px-2 rounded-xl cursor-pointer transition-colors"
                         >
                           <div className="min-w-0">
@@ -569,7 +503,7 @@ export const AdminDashboardPage: React.FC = () => {
                 </CardContent>
               </Card>
 
-              <Card className="rounded-3xl border-slate-200/80 shadow-xs bg-white">
+              <Card className="rounded-2xl border-slate-200/90 shadow-xs bg-white">
                 <CardHeader className="pb-3 flex flex-row items-center justify-between gap-2">
                   <CardTitle className="text-sm font-black text-slate-900 flex items-center gap-2">
                     <Clock className="w-4 h-4 text-rose-600" />
@@ -582,7 +516,7 @@ export const AdminDashboardPage: React.FC = () => {
                     type="button"
                     variant="outline"
                     size="sm"
-                    onClick={() => navigate('/leads')}
+                    onClick={() => navigate('/leads?status=HOT_LEAD')}
                     className="rounded-xl border-slate-200 text-xs font-bold gap-1 shrink-0"
                   >
                     <span>Xem bảng</span>
@@ -599,7 +533,7 @@ export const AdminDashboardPage: React.FC = () => {
                       {data.actionQueue.neglectedHotLeads.map((item) => (
                         <div
                           key={item.id}
-                          onClick={() => navigate('/leads')}
+                          onClick={() => navigate(`/leads?status=${encodeURIComponent(item.status)}`)}
                           className="py-2.5 flex items-center justify-between gap-3 hover:bg-slate-50/80 px-2 rounded-xl cursor-pointer transition-colors"
                         >
                           <div className="min-w-0">

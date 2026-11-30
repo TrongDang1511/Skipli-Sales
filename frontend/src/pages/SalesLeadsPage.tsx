@@ -9,19 +9,17 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  Building2,
   Calendar,
   UserCheck,
   CheckCircle2,
-  Clock,
-  TrendingUp,
-  Flame,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { LeadDataTable } from '../components/lead/LeadDataTable';
 import { LeadPowerWorkspace } from '../components/lead/LeadPowerWorkspace';
 import { QuickAddLeadModal } from '../components/lead/QuickAddLeadModal';
 import { ExcelImportModal } from '../components/lead/ExcelImportModal';
+import { PageHeader } from '../components/layout/AppShell';
+import { KpiMetricCard } from '../components/common/KpiMetricCard';
 import { leadApi } from '../services/lead.api';
 import { Lead } from '../types/lead.types';
 import { getLocalDateString } from '@/lib/utils';
@@ -158,132 +156,66 @@ export const SalesLeadsPage: React.FC = () => {
   }, [refreshTrigger]);
 
   return (
-    <div className="flex-1 flex flex-col min-w-0 bg-[#FAF8F5]">
-      {/* ========================================================================= */}
-      {/* 1. TOPBAR HEADER CHUẨN HÓA GỌN GÀNG, ĐÚNG NGÀY HÔM NAY                     */}
-      {/* ========================================================================= */}
-      <header className="bg-white border-b border-slate-200/80 px-6 sm:px-8 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 sticky top-0 z-20 shadow-2xs">
-        <div>
-          <div className="flex items-center gap-2 text-xs text-slate-400 font-medium mb-0.5">
-            <span>Bàn Làm Việc</span>
-            <span>/</span>
-            <span>Tiếp Cận Nhà Hàng</span>
-            <span>/</span>
-            <span className="text-slate-700 font-semibold">Leads Của Tôi</span>
-          </div>
-          <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-            Leads Của Tôi
-          </h1>
-        </div>
+    <div className="flex-1 flex flex-col min-w-0">
+      <PageHeader
+        breadcrumbs={['Bàn Làm Việc', 'Tiếp Cận Nhà Hàng', 'Leads Của Tôi']}
+        title="Leads Của Tôi"
+        actions={
+          <>
+            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#071E3D]/5 border border-[#071E3D]/15 text-xs text-[#071E3D] font-mono font-bold">
+              <UserCheck className="w-3.5 h-3.5 text-sky-600" />
+              <span>Prefix: {user?.salesPrefix || 'TR'}</span>
+            </div>
 
-        {/* Cụm Điều Khiển Bên Phải Tối Giản */}
-        <div className="flex items-center gap-2.5 flex-wrap">
-          {/* Badge Tiền tố cá nhân */}
-          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-50 border border-sky-200 text-xs text-sky-800 font-mono font-bold shadow-2xs">
-            <UserCheck className="w-3.5 h-3.5 text-sky-600" />
-            <span>Prefix: {user?.salesPrefix || 'TR'}</span>
-          </div>
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-xs text-slate-700 font-medium">
+              <Calendar className="w-3.5 h-3.5 text-slate-400" />
+              <span>{displayDate}</span>
+            </div>
+          </>
+        }
+      />
 
-          {/* Ngày Hôm Nay Thời Gian Thực */}
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#FAF8F5] border border-slate-200 text-xs text-slate-700 shadow-2xs font-medium">
-            <Calendar className="w-3.5 h-3.5 text-slate-400" />
-            <span>{displayDate}</span>
-          </div>
-        </div>
-      </header>
-
-      {/* ========================================================================= */}
-      {/* 2. NỘI DUNG CHÍNH: 4 MINI STAT CARDS & BẢNG DỮ LIỆU LEAD THỰC CHIẾN       */}
-      {/* ========================================================================= */}
+      {/* MAIN CONTENT */}
       <main className="p-6 sm:p-8 space-y-6">
-        {/* 4 THẺ TỔNG HỢP NHANH CHUẨN THIẾT KẾ MẪU (TOTAL, NEW, CONVERSION, FOLLOW-UP) */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {/* Card 1: Total Leads */}
-          <div className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs flex items-center justify-between">
-            <div className="space-y-1">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                TOTAL LEADS
-              </span>
-              <div className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-                {stats.total.toLocaleString()}
-              </div>
-              <div className="text-[11px] text-slate-500 font-medium">
-                Toàn bộ quán mang tiền tố [{user?.salesPrefix || 'TR'}]
-              </div>
-            </div>
-            <div className="w-11 h-11 rounded-2xl bg-sky-50 text-sky-700 flex items-center justify-center border border-sky-100 shadow-2xs shrink-0">
-              <Building2 className="w-5 h-5" />
-            </div>
-          </div>
-
-          {/* Card 2: New Leads */}
-          <div className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs flex items-center justify-between">
-            <div className="space-y-1">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                NEW LEADS
-              </span>
-              <div className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-                {stats.newLeads}
-              </div>
-              <div className="text-[11px] text-sky-600 font-semibold">
-                Chưa thực hiện cuộc gọi đầu
-              </div>
-            </div>
-            <div className="w-11 h-11 rounded-2xl bg-blue-50 text-blue-700 flex items-center justify-center border border-blue-100 shadow-2xs shrink-0">
-              <Flame className="w-5 h-5" />
-            </div>
-          </div>
-
-          {/* Card 3: Conversion Rate */}
-          <div className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs flex items-center justify-between">
-            <div className="space-y-1">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                CONVERSION RATE
-              </span>
-              <div className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight text-emerald-700">
-                {stats.conversionRate}
-              </div>
-              <div className="text-[11px] text-emerald-700 font-semibold flex items-center gap-1">
+          <KpiMetricCard
+            tone="navy"
+            label="CONVERSION RATE"
+            value={stats.conversionRate}
+            subtext={
+              <span className="text-emerald-300 font-semibold inline-flex items-center gap-1">
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 {stats.wonLeads} hợp đồng đã ký
-              </div>
-            </div>
-            <div className="w-11 h-11 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center border border-emerald-100 shadow-2xs shrink-0">
-              <TrendingUp className="w-5 h-5" />
-            </div>
-          </div>
-
-          {/* Card 4: Follow-up Due */}
-          <div className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs flex items-center justify-between">
-            <div className="space-y-1">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                FOLLOW-UP DUE
               </span>
-              <div className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight text-amber-600">
-                {stats.followUpDue}
-              </div>
-              <div className="text-[11px] text-amber-700 font-semibold flex items-center gap-1.5 flex-wrap">
-                {stats.followUpDue === 0 ? (
-                  <span>Đã hoàn thành gọi hôm nay</span>
-                ) : (
-                  <>
-                    <span>{stats.followUpToday} hôm nay</span>
-                    {stats.followUpOverdue > 0 && (
-                      <>
-                        <span>•</span>
-                        <span className="text-rose-600 font-bold">
-                          {stats.followUpOverdue} quá hạn
-                        </span>
-                      </>
-                    )}
-                  </>
-                )}
-              </div>
-            </div>
-            <div className="w-11 h-11 rounded-2xl bg-amber-50 text-amber-700 flex items-center justify-center border border-amber-100 shadow-2xs shrink-0">
-              <Clock className="w-5 h-5" />
-            </div>
-          </div>
+            }
+          />
+
+          <KpiMetricCard
+            tone="sky"
+            label="TOTAL LEADS"
+            value={stats.total.toLocaleString()}
+            subtext={`Toàn bộ quán mang tiền tố [${user?.salesPrefix || 'TR'}]`}
+          />
+
+          <KpiMetricCard
+            tone="slate"
+            label="NEW LEADS"
+            value={stats.newLeads}
+            subtext="Chưa thực hiện cuộc gọi đầu"
+          />
+
+          <KpiMetricCard
+            tone={stats.followUpOverdue > 0 ? 'rose' : 'amber'}
+            label="FOLLOW-UP DUE"
+            value={stats.followUpDue}
+            subtext={
+              stats.followUpDue === 0
+                ? 'Đã hoàn thành gọi hôm nay'
+                : `${stats.followUpToday} hôm nay${
+                    stats.followUpOverdue > 0 ? ` • ${stats.followUpOverdue} quá hạn` : ''
+                  }`
+            }
+          />
         </div>
 
         {/* SPLIT VIEW POWER CALLING: BẢNG TRÁI + WORKSPACE PHẢI */}

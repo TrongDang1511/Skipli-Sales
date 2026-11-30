@@ -20,11 +20,6 @@ import {
   Cell,
 } from 'recharts';
 import {
-  PhoneCall,
-  AlertTriangle,
-  DollarSign,
-  CalendarCheck,
-  RefreshCw,
   Loader2,
   UserCheck,
   ArrowRight,
@@ -59,13 +54,8 @@ import {
   SalesDashboardResponse,
 } from '../types/lead.types';
 import { LeadPowerWorkspace } from '../components/lead/LeadPowerWorkspace';
-
-const PERIOD_OPTIONS: Array<{ value: DashboardPeriod; label: string }> = [
-  { value: 'today', label: 'Hôm nay' },
-  { value: '7d', label: '7 ngày' },
-  { value: '30d', label: '30 ngày' },
-  { value: 'all', label: 'Tất cả' },
-];
+import { PageHeader } from '../components/layout/AppShell';
+import { KpiMetricCard, PeriodFilterBar } from '../components/common/KpiMetricCard';
 
 const STATUS_BAR_COLORS: Record<string, string> = {
   NEW: '#0284c7',
@@ -116,56 +106,27 @@ export const SalesWorkspacePage: React.FC = () => {
     : 0;
 
   return (
-    <div className="flex-1 flex flex-col min-w-0 bg-[#FAF8F5]">
-      {/* HEADER */}
-      <header className="bg-white border-b border-slate-200/80 px-6 sm:px-8 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 sticky top-0 z-20 shadow-2xs">
-        <div>
-          <div className="flex items-center gap-2 text-xs text-slate-400 font-medium mb-0.5">
-            <span>Bàn Làm Việc</span>
-            <span>/</span>
-            <span className="text-slate-600 font-semibold">Dashboard Cá Nhân</span>
-          </div>
-          <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-            Nhịp Gọi & Mục Tiêu Hôm Nay
-          </h1>
-        </div>
+    <div className="flex-1 flex flex-col min-w-0">
+      <PageHeader
+        breadcrumbs={['Bàn Làm Việc', 'Dashboard Cá Nhân']}
+        title="Nhịp Gọi & Mục Tiêu Hôm Nay"
+        subtitle="Ưu tiên xử lý các lịch hẹn quá hạn và danh sách gọi mới trong ngày"
+        actions={
+          <>
+            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#071E3D]/5 border border-[#071E3D]/15 text-xs text-[#071E3D] font-mono font-bold">
+              <UserCheck className="w-3.5 h-3.5 text-sky-600" />
+              <span>Prefix: {user?.salesPrefix || 'SR'}</span>
+            </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-50 border border-sky-200 text-xs text-sky-800 font-mono font-bold">
-            <UserCheck className="w-3.5 h-3.5 text-sky-600" />
-            <span>Prefix: {user?.salesPrefix || 'SR'}</span>
-          </div>
-
-          <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 border border-slate-200/80">
-            {PERIOD_OPTIONS.map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                onClick={() => setPeriod(opt.value)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                  period === opt.value
-                    ? 'bg-white text-slate-900 shadow-2xs'
-                    : 'text-slate-500 hover:text-slate-800'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={loadDashboard}
-            disabled={isLoading}
-            className="rounded-xl border-slate-200 bg-white text-xs font-bold gap-1.5 h-9"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin text-sky-600' : ''}`} />
-            <span>Làm mới</span>
-          </Button>
-        </div>
-      </header>
+            <PeriodFilterBar
+              period={period}
+              onPeriodChange={setPeriod}
+              onRefresh={loadDashboard}
+              isLoading={isLoading}
+            />
+          </>
+        }
+      />
 
       {/* MAIN */}
       <main className="p-6 sm:p-8 space-y-6">
@@ -176,94 +137,60 @@ export const SalesWorkspacePage: React.FC = () => {
           </div>
         ) : data ? (
           <>
-            {/* HÀNG 1: 4 THẺ KPI CÁ NHÂN */}
+            {/* HÀNG 1: 4 THẺ KPI CÁ NHÂN (Cuộc Gọi Hôm Nay làm Anchor Deep Navy) */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <Card className="rounded-3xl border-slate-200/80 shadow-xs bg-white">
-                <CardContent className="p-5 flex items-center justify-between gap-3">
-                  <div className="space-y-1">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                      CẦN GỌI HÔM NAY
+              <KpiMetricCard
+                tone="navy"
+                label="CUỘC GỌI HÔM NAY"
+                value={
+                  <>
+                    <span>{data.kpis.todayCallsCount}</span>
+                    <span className="text-sm font-bold text-sky-300/80 ml-1">
+                      / {data.kpis.dailyCallTarget}
                     </span>
-                    <div className="text-2xl font-black text-slate-900">
-                      {data.kpis.dueTodayCount}
-                    </div>
-                    <div className="text-[11px] text-slate-500 font-medium">
-                      {data.kpis.followUpTodayCount} lịch hẹn • {data.kpis.newAssignedCount} New
-                    </div>
+                  </>
+                }
+                subtext={`Đạt ${callProgressPercent}% chỉ tiêu ngày`}
+                footerSlot={
+                  <div className="h-1.5 w-full rounded-full bg-white/15 overflow-hidden mt-1">
+                    <div
+                      className="h-full rounded-full bg-sky-400 transition-all"
+                      style={{ width: `${callProgressPercent}%` }}
+                    />
                   </div>
-                  <div className="w-11 h-11 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
-                    <CalendarCheck className="w-5 h-5" />
-                  </div>
-                </CardContent>
-              </Card>
+                }
+              />
 
-              <Card
-                onClick={() => navigate('/workspace/leads')}
-                className="rounded-3xl border-slate-200/80 hover:border-rose-300 shadow-xs bg-white cursor-pointer transition-colors"
-              >
-                <CardContent className="p-5 flex items-center justify-between gap-3">
-                  <div className="space-y-1">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                      QUÁ HẠN LỊCH HẸN
-                    </span>
-                    <div className="text-2xl font-black text-rose-600">
-                      {data.kpis.overdueCount}
-                    </div>
-                    <div className="text-[11px] text-rose-600 font-semibold">
-                      Bấm để xử lý ngay
-                    </div>
-                  </div>
-                  <div className="w-11 h-11 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
-                    <AlertTriangle className="w-5 h-5" />
-                  </div>
-                </CardContent>
-              </Card>
+              <KpiMetricCard
+                tone="sky"
+                label="CẦN GỌI HÔM NAY"
+                value={data.kpis.dueTodayCount}
+                subtext={`${data.kpis.followUpTodayCount} lịch hẹn • ${data.kpis.newAssignedCount} New`}
+              />
 
-              <Card className="rounded-3xl border-slate-200/80 shadow-xs bg-white">
-                <CardContent className="p-5 flex items-center justify-between gap-3">
-                  <div className="space-y-1">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                      CUỘC GỌI HÔM NAY
-                    </span>
-                    <div className="text-2xl font-black text-sky-600">
-                      {data.kpis.todayCallsCount}{' '}
-                      <span className="text-sm font-bold text-slate-400">
-                        / {data.kpis.dailyCallTarget}
-                      </span>
-                    </div>
-                    <div className="text-[11px] text-slate-500 font-medium">
-                      Đạt {callProgressPercent}% chỉ tiêu ngày
-                    </div>
-                  </div>
-                  <div className="w-11 h-11 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
-                    <PhoneCall className="w-5 h-5" />
-                  </div>
-                </CardContent>
-              </Card>
+              <KpiMetricCard
+                tone="rose"
+                onClick={() => navigate('/workspace/leads?sheet=FOLLOW_UP&schedule=OVERDUE')}
+                label="QUÁ HẠN LỊCH HẸN"
+                value={data.kpis.overdueCount}
+                subtext={<span className="text-rose-600 font-semibold">Bấm để xử lý ngay →</span>}
+              />
 
-              <Card className="rounded-3xl border-slate-200/80 shadow-xs bg-white">
-                <CardContent className="p-5 flex items-center justify-between gap-3">
-                  <div className="space-y-1">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                      DEAL WON & DOANH THU
-                    </span>
-                    <div className="text-2xl font-black text-emerald-600 font-mono">
-                      ${data.kpis.wonRevenue.toLocaleString()}
-                    </div>
-                    <div className="text-[11px] text-slate-500 font-medium">
-                      <strong className="text-slate-800">{data.kpis.wonCount}</strong> hợp đồng đã chốt
-                    </div>
-                  </div>
-                  <div className="w-11 h-11 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-                    <DollarSign className="w-5 h-5" />
-                  </div>
-                </CardContent>
-              </Card>
+              <KpiMetricCard
+                tone="emerald"
+                label="DEAL WON & DOANH THU"
+                value={`$${data.kpis.wonRevenue.toLocaleString()}`}
+                subtext={
+                  <span>
+                    <strong className="text-slate-800">{data.kpis.wonCount}</strong> hợp đồng đã chốt
+                  </span>
+                }
+              />
             </div>
 
             {/* HÀNG 2: NHỊP GỌI & CHỐT ĐƠN (7 CỘT) + PHÂN BỔ LEAD ĐANG GIỮ (5 CỘT) */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-              <Card className="lg:col-span-7 rounded-3xl border-slate-200/80 shadow-xs bg-white">
+              <Card className="lg:col-span-7 rounded-2xl border-slate-200/90 shadow-xs bg-white">
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm font-black text-slate-900">
                     Nhịp Gọi & Lên Hot / Won Theo Ngày
@@ -312,7 +239,7 @@ export const SalesWorkspacePage: React.FC = () => {
                 </CardContent>
               </Card>
 
-              <Card className="lg:col-span-5 rounded-3xl border-slate-200/80 shadow-xs bg-white">
+              <Card className="lg:col-span-5 rounded-2xl border-slate-200/90 shadow-xs bg-white">
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm font-black text-slate-900">
                     Lead Đang Giữ & Chỉ Tiêu Ngày
@@ -371,7 +298,7 @@ export const SalesWorkspacePage: React.FC = () => {
             </div>
 
             {/* HÀNG 3: HÀNG ĐỢI GỌI ĐIỆN ƯU TIÊN TRONG NGÀY */}
-            <Card className="rounded-3xl border-slate-200/80 shadow-xs bg-white">
+            <Card className="rounded-2xl border-slate-200/90 shadow-xs bg-white">
               <CardHeader className="pb-3 flex flex-row items-center justify-between gap-2">
                 <CardTitle className="text-sm font-black text-slate-900 flex items-center gap-2">
                   <Phone className="w-4 h-4 text-sky-600" />
@@ -446,7 +373,7 @@ export const SalesWorkspacePage: React.FC = () => {
                             type="button"
                             size="sm"
                             onClick={() => setSelectedLead(lead)}
-                            className="rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold gap-1.5 shrink-0"
+                            className="rounded-xl bg-[#071E3D] hover:bg-[#0B2D55] text-white text-xs font-bold gap-1.5 shrink-0 cursor-pointer"
                           >
                             <Pencil className="w-3.5 h-3.5" />
                             <span>Gọi & Note</span>
