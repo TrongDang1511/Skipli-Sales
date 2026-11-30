@@ -11,6 +11,7 @@ import { AuthService } from '../services/auth.service';
 import { UserRepository } from '../repositories/user.repository';
 import { InviteUserRequestSchema, ApiResponse, UserResponseDto, UserListResponseDto } from '../dtos';
 import { AuthRequest } from '../middlewares/auth.middleware';
+import { env } from '../config/env.config';
 
 const authService = new AuthService();
 const userRepo = new UserRepository();
@@ -28,7 +29,9 @@ export class UserController {
         message: result.message,
         data: {
           user: result.user,
-          activationToken: result.activationToken,
+          ...(!env.isProduction && result.activationToken
+            ? { activationToken: result.activationToken }
+            : {}),
         },
       });
     } catch (err: any) {
