@@ -3,10 +3,24 @@ import path from 'path';
 
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
+type CookieSameSite = 'strict' | 'lax' | 'none';
+
+function parseCookieSameSite(raw?: string): CookieSameSite {
+  const normalized = (raw || '').toLowerCase().trim();
+  if (normalized === 'strict' || normalized === 'lax' || normalized === 'none') {
+    return normalized;
+  }
+  return 'lax';
+}
+
+const cookieSameSite = parseCookieSameSite(process.env.COOKIE_SAME_SITE);
+
 export const env = {
   port: parseInt(process.env.PORT || '5000', 10),
   nodeEnv: process.env.NODE_ENV || 'development',
   isProduction: process.env.NODE_ENV === 'production',
+  cookieSameSite,
+  cookieSecure: process.env.NODE_ENV === 'production' || cookieSameSite === 'none',
 
   // Firebase
   firebaseServiceAccountPath: process.env.FIREBASE_SERVICE_ACCOUNT_PATH || '../serviceAccountKey.json',
