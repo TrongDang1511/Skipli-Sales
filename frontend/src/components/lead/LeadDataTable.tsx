@@ -419,10 +419,10 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
         prev.map((item) =>
           item.id === lead.id
             ? {
-                ...item,
-                callCount: newCount,
-                ...(isLogCall ? { lastCallDate: today } : {}),
-              }
+              ...item,
+              callCount: newCount,
+              ...(isLogCall ? { lastCallDate: today } : {}),
+            }
             : item
         )
       );
@@ -592,9 +592,9 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-slate-100 bg-[#FAF8F5]/80 text-[11px] font-bold uppercase tracking-wider text-slate-400 select-none">
-                <th className="px-6 py-4">Nhà Hàng & Mã Lead</th>
+                <th className="px-6 py-4">Mã Lead</th>
                 <th className="px-4 py-4">Khu Vực</th>
-                <th className="px-4 py-4">Hotline & Chủ Quán</th>
+                <th className="px-4 py-4">Hotline</th>
                 <th className="px-4 py-4 text-center">STATUS</th>
                 <th className="px-4 py-4">Lịch Hẹn Gọi Tiếp Theo</th>
                 <th className="px-4 py-4">Ghi Chú</th>
@@ -634,9 +634,8 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
                   return (
                     <tr
                       key={lead.id}
-                      className={`hover:bg-slate-50/70 transition-colors group cursor-pointer ${
-                        isRowSelected ? 'bg-sky-50/80 ring-1 ring-inset ring-sky-200' : ''
-                      }`}
+                      className={`hover:bg-slate-50/70 transition-colors group cursor-pointer ${isRowSelected ? 'bg-sky-50/80 ring-1 ring-inset ring-sky-200' : ''
+                        }`}
                       onClick={() => setDetailModalLead(lead)}
                     >
                       {/* Cột 1: Tên quán & Mã Lead */}
@@ -738,8 +737,8 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
                           {activeStatusDropdownId === lead.id && (
                             <div
                               className={`absolute left-1/2 -translate-x-1/2 z-30 w-40 bg-white rounded-xl shadow-xl border border-slate-200/90 py-1.5 animate-scale-in text-xs ${index >= leads.length - 2 && leads.length > 2
-                                  ? 'bottom-full mb-1.5'
-                                  : 'top-full mt-1.5'
+                                ? 'bottom-full mb-1.5'
+                                : 'top-full mt-1.5'
                                 }`}
                             >
                               <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100 mb-1 text-left">
@@ -814,26 +813,24 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
                             title="Nhấp để đổi ngày hẹn gọi lại"
                           >
                             <Calendar
-                              className={`w-3.5 h-3.5 shrink-0 ${
-                                isOverdue
-                                  ? 'text-rose-500'
-                                  : isTodayCall
-                                    ? 'text-amber-500'
-                                    : lead.nextCallDate
-                                      ? 'text-sky-600'
-                                      : 'text-slate-400'
-                              }`}
+                              className={`w-3.5 h-3.5 shrink-0 ${isOverdue
+                                ? 'text-rose-500'
+                                : isTodayCall
+                                  ? 'text-amber-500'
+                                  : lead.nextCallDate
+                                    ? 'text-sky-600'
+                                    : 'text-slate-400'
+                                }`}
                             />
                             <span
-                              className={`font-semibold text-xs ${
-                                isOverdue
-                                  ? 'text-rose-600 font-bold'
-                                  : isTodayCall
-                                    ? 'text-amber-700 font-bold'
-                                    : lead.nextCallDate
-                                      ? 'text-slate-800'
-                                      : 'text-slate-400 italic'
-                              }`}
+                              className={`font-semibold text-xs ${isOverdue
+                                ? 'text-rose-600 font-bold'
+                                : isTodayCall
+                                  ? 'text-amber-700 font-bold'
+                                  : lead.nextCallDate
+                                    ? 'text-slate-800'
+                                    : 'text-slate-400 italic'
+                                }`}
                             >
                               {lead.nextCallDate ? lead.nextCallDate : 'Chưa đặt lịch'}
                               {isTodayCall && ' (Hôm nay)'}
@@ -845,11 +842,10 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
                           {/* Floating Popover Chọn Lịch Hẹn Nhanh */}
                           {activeDateLeadId === lead.id && (
                             <div
-                              className={`absolute left-0 z-30 w-56 bg-white rounded-2xl shadow-xl border border-slate-200/90 p-3 animate-scale-in text-xs ${
-                                index >= leads.length - 2 && leads.length > 2
-                                  ? 'bottom-full mb-1.5'
-                                  : 'top-full mt-1.5'
-                              }`}
+                              className={`absolute left-0 z-30 w-56 bg-white rounded-2xl shadow-xl border border-slate-200/90 p-3 animate-scale-in text-xs ${index >= leads.length - 2 && leads.length > 2
+                                ? 'bottom-full mb-1.5'
+                                : 'top-full mt-1.5'
+                                }`}
                             >
                               <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100 pb-1.5 mb-2">
                                 Đặt Lịch Gọi Lại
@@ -965,16 +961,14 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
                       {/* Cột 6: Ghi Chú Mới Nhất + Nút Cây Bút Mở Timeline */}
                       <td className="px-4 py-4" onClick={(e) => e.stopPropagation()}>
                         <div
-                          className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border max-w-[210px] ${
-                            isRowSelected
-                              ? 'bg-sky-50/90 border-sky-300'
-                              : 'bg-slate-50/80 border-slate-200/80'
-                          }`}
+                          className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border max-w-[210px] ${isRowSelected
+                            ? 'bg-sky-50/90 border-sky-300'
+                            : 'bg-slate-50/80 border-slate-200/80'
+                            }`}
                         >
                           <span
-                            className={`text-[11px] truncate ${
-                              lead.latestNote ? 'text-slate-700 font-medium' : 'text-slate-400 italic'
-                            }`}
+                            className={`text-[11px] truncate ${lead.latestNote ? 'text-slate-700 font-medium' : 'text-slate-400 italic'
+                              }`}
                             title={lead.latestNote || 'Chưa có ghi chú'}
                           >
                             {lead.latestNote || 'Chưa có ghi chú'}
@@ -983,11 +977,10 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
                             <button
                               type="button"
                               onClick={() => onSelectLead(lead)}
-                              className={`p-1 rounded-lg transition-colors cursor-pointer shrink-0 ${
-                                isRowSelected
-                                  ? 'bg-sky-600 text-white'
-                                  : 'text-slate-400 hover:text-sky-600 hover:bg-white'
-                              }`}
+                              className={`p-1 rounded-lg transition-colors cursor-pointer shrink-0 ${isRowSelected
+                                ? 'bg-sky-600 text-white'
+                                : 'text-slate-400 hover:text-sky-600 hover:bg-white'
+                                }`}
                               title="Mở Timeline & Ghi chú cuộc gọi"
                             >
                               <Pencil className="w-3.5 h-3.5" />
