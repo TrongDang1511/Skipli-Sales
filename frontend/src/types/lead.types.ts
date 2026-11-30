@@ -305,7 +305,6 @@ export interface SalesDashboardResponse {
     newAssignedCount: number;
     overdueCount: number;
     todayCallsCount: number;
-    dailyCallTarget: number;
     wonCount: number;
     wonRevenue: number;
   };

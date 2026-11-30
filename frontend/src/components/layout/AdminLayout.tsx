@@ -69,8 +69,8 @@ export const AdminLayout: React.FC = () => {
       workspaceLabel="ADMIN CONTROL HUB"
       homePath="/"
       navGroups={navGroups}
-      userDisplayName={user?.fullName || 'Chị Sheryl'}
-      userAvatarText={user?.salesPrefix || 'SH'}
+      userDisplayName={user?.fullName || 'Quản trị viên'}
+      userAvatarText={user?.salesPrefix || 'AD'}
       userRoleSubtitle="Quản trị viên"
       avatarTone="navy"
       onLogout={logout}

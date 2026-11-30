@@ -955,7 +955,6 @@ export class LeadService {
         newAssignedCount: myNewLeads.length,
         overdueCount: overdueLeads.length,
         todayCallsCount,
-        dailyCallTarget: 20,
         wonCount: wonInPeriod.length,
         wonRevenue,
       },

@@ -164,7 +164,7 @@ export const SalesLeadsPage: React.FC = () => {
           <>
             <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#071E3D]/5 border border-[#071E3D]/15 text-xs text-[#071E3D] font-mono font-bold">
               <UserCheck className="w-3.5 h-3.5 text-sky-600" />
-              <span>Prefix: {user?.salesPrefix || 'TR'}</span>
+              <span>Prefix: {user?.salesPrefix || '--'}</span>
             </div>
 
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-xs text-slate-700 font-medium">
@@ -194,7 +194,7 @@ export const SalesLeadsPage: React.FC = () => {
             tone="sky"
             label="TOTAL LEADS"
             value={stats.total.toLocaleString()}
-            subtext={`Toàn bộ quán mang tiền tố [${user?.salesPrefix || 'TR'}]`}
+            subtext={`Toàn bộ quán mang tiền tố [${user?.salesPrefix || '--'}]`}
           />
 
           <KpiMetricCard
