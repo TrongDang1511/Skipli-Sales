@@ -702,7 +702,7 @@ export class LeadService {
     const answeredCount = callNotesInPeriod.filter((n) => n.callResult === 'ANSWERED').length;
     const answeredRate = totalCalls > 0 ? Math.round((answeredCount / totalCalls) * 100) : 0;
 
-    // 3.    7 trạng thái hiện tại + % chuyển đổi từ tầng trước
+    // 3. Phễu 7 trạng thái hiện tại + tỷ trọng (%) trên tổng số Lead toàn hệ thống
     const funnelOrder: Array<{ status: LeadStatus; label: string }> = [
       { status: 'NEW', label: 'New' },
       { status: 'CALLING', label: 'Calling' },
@@ -712,15 +712,15 @@ export class LeadService {
       { status: 'WON', label: 'Won' },
       { status: 'LOST', label: 'Lost' },
     ];
+    const totalAllLeads = allLeads.length;
     const statusCounts: Record<string, number> = {};
     allLeads.forEach((l) => {
       statusCounts[l.status] = (statusCounts[l.status] || 0) + 1;
     });
-    const funnel = funnelOrder.map((item, idx) => {
+    const funnel = funnelOrder.map((item) => {
       const count = statusCounts[item.status] || 0;
-      const prevCount = idx > 0 ? statusCounts[funnelOrder[idx - 1].status] || 0 : 0;
       const conversionFromPrev =
-        idx === 0 ? 100 : prevCount > 0 ? Math.round((count / prevCount) * 100) : 0;
+        totalAllLeads > 0 ? Math.round((count / totalAllLeads) * 100) : 0;
       return {
         status: item.status,
         label: item.label,
