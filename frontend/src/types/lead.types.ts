@@ -46,10 +46,7 @@ export const LEAD_STATUS_FILTER_TABS: Array<{
   { key: 'LOST', label: 'Lost', dotClass: 'bg-slate-500', noteBgClass: 'bg-slate-100/90 border-slate-300/70 text-slate-700 hover:bg-slate-200/70', activeBadgeClass: 'bg-slate-200 text-slate-700' },
 ];
 
-// Giữ type tương thích ngược cho các module cũ nếu có tham chiếu
-export type LeadSheetKey = 'NEW' | 'FOLLOW_UP' | 'CLOSED';
 export type LeadScheduleFilter = 'ALL' | 'TODAY' | 'OVERDUE' | 'UPCOMING' | 'UNSCHEDULED';
-export type LeadSheetCounts = Record<LeadSheetKey, number>;
 
 export const SCHEDULE_FILTER_OPTIONS: Array<{ value: LeadScheduleFilter; label: string }> = [
   { value: 'ALL', label: 'Lịch gọi: Tất cả' },
@@ -133,9 +130,8 @@ export interface BulkAssignLeadsInput {
 // 6. THAM SỐ TRUY VẤN DANH SÁCH LEADS (FILTER & PAGINATION)
 export interface GetLeadsParams {
   page?: number;                    // Trang hiện tại (mặc định: 1)
-  limit?: number;                   // Số dòng mỗi trang (mặc định: 25)
+  limit?: number;                   // Số dòng mỗi trang
   status?: LeadStatus;              // Lọc theo trạng thái
-  sheet?: LeadSheetKey;             // Lọc theo nhóm Sheet (NEW | FOLLOW_UP | CLOSED)
   schedule?: Exclude<LeadScheduleFilter, 'ALL'>; // Lọc theo Lịch gọi
   todayDate?: string;               // Ngày hiện tại YYYY-MM-DD theo múi giờ Client
   state?: string;                   // Lọc theo bang
@@ -143,14 +139,13 @@ export interface GetLeadsParams {
   assignedTo?: string;              // Lọc theo Sales phụ trách (dành cho Admin)
 }
 
-// 7. PHẢN HỒI DANH SÁCH PHÂN TRANG TỪ BACKEND
+// 7. PHẢN HỒI DANH SÁCH TỪ BACKEND
 export interface GetLeadsResponse {
   items: Lead[];
   total: number;
   page: number;
   pageSize: number;
   totalPages: number;
-  sheetCounts?: LeadSheetCounts;
   statusCounts?: LeadStatusCounts;
 }
 

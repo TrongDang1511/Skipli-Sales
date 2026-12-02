@@ -8,7 +8,7 @@
  */
 
 import crypto from 'crypto';
-import { LeadRepository, LeadSheetCounts } from '../repositories/lead.repository';
+import { LeadRepository } from '../repositories/lead.repository';
 import { LeadNoteRepository } from '../repositories/lead-note.repository';
 import { UserRepository } from '../repositories/user.repository';
 import {
@@ -16,7 +16,7 @@ import {
   ImportLeadsRequestDto,
   GetLeadsQueryDto,
   UpdateLeadRequestDto,
-  LEAD_SHEET_STATUSES,
+  FOLLOW_UP_STATUSES,
 } from '../dtos';
 import { Lead, LeadStatus } from '../models/lead.model';
 import { LeadNote } from '../models/lead-note.model';
@@ -383,16 +383,14 @@ export class LeadService {
     page: number;
     pageSize: number;
     totalPages: number;
-    sheetCounts: LeadSheetCounts;
     statusCounts: Record<'ALL' | LeadStatus, number>;
   }> {
     // Nguyên tắc RBAC: Nếu là SALES -> bắt buộc chỉ lấy lead do mình phụ trách!
     const assignedToFilter = currentUser.role === 'SALES' ? currentUser.id : query.assignedTo;
 
-    const { items, total, sheetCounts, statusCounts } = await this.leadRepo.findLeads({
+    const { items, total, statusCounts } = await this.leadRepo.findLeads({
       assignedTo: assignedToFilter,
       status: query.status,
-      sheet: query.sheet,
       schedule: query.schedule,
       todayDate: query.todayDate,
       state: query.state,
@@ -409,7 +407,6 @@ export class LeadService {
       page: query.page,
       pageSize: query.limit,
       totalPages,
-      sheetCounts,
       statusCounts,
     };
   }
@@ -456,7 +453,7 @@ export class LeadService {
 
     // QUY TẮC 1: Đổi sang nhóm bám đuổi (CALLING, LOW/HIGH INTERESTED, HOT_LEAD)
     // -> Bắt buộc có nextCallDate >= Today
-    if (dto.status && LEAD_SHEET_STATUSES.FOLLOW_UP.includes(dto.status)) {
+    if (dto.status && FOLLOW_UP_STATUSES.includes(dto.status)) {
       const activeNextCall = dto.nextCallDate !== undefined ? dto.nextCallDate : lead.nextCallDate;
 
       if (!activeNextCall || activeNextCall.trim() === '') {

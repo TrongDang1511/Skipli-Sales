@@ -10,9 +10,7 @@
 import * as admin from 'firebase-admin';
 import { db, isFirebaseInitialized } from '../config/firebase.config';
 import { Lead, LeadStatus } from '../models/lead.model';
-import { LeadSheetKey, LeadScheduleFilter, LEAD_SHEET_STATUSES } from '../dtos';
-
-export type LeadSheetCounts = Record<LeadSheetKey, number>;
+import { LeadScheduleFilter } from '../dtos';
 
 // Helper nội bộ kiểm tra điều kiện Lịch gọi tiếp theo
 function matchesScheduleFilter(
@@ -164,7 +162,6 @@ export class LeadRepository {
   async findLeads(options: {
     assignedTo?: string;
     status?: LeadStatus;
-    sheet?: LeadSheetKey;
     schedule?: LeadScheduleFilter;
     todayDate?: string;
     state?: string;
@@ -174,19 +171,17 @@ export class LeadRepository {
   }): Promise<{
     items: Lead[];
     total: number;
-    sheetCounts: LeadSheetCounts;
     statusCounts: Record<'ALL' | LeadStatus, number>;
   }> {
     const {
       assignedTo,
       status,
-      sheet,
       schedule,
       todayDate,
       state,
       search,
       page = 1,
-      limit = 25,
+      limit = 1000,
     } = options;
 
     let query: admin.firestore.Query = this.getDb().collection(this.collectionName);
@@ -231,8 +226,7 @@ export class LeadRepository {
       allLeads = allLeads.filter((l) => matchesScheduleFilter(l.nextCallDate, schedule, today));
     }
 
-    // Đếm số lượng cho cả 3 Sheet và 7 trạng thái tách rời TRƯỚC khi cắt theo filter đang chọn
-    const sheetCounts: LeadSheetCounts = { NEW: 0, FOLLOW_UP: 0, CLOSED: 0 };
+    // Đếm số lượng cho 7 trạng thái tách rời TRƯỚC khi cắt theo filter đang chọn
     const statusCounts: Record<'ALL' | LeadStatus, number> = {
       ALL: allLeads.length,
       NEW: 0,
@@ -247,16 +241,10 @@ export class LeadRepository {
       if (statusCounts[lead.status] !== undefined) {
         statusCounts[lead.status] += 1;
       }
-      if (LEAD_SHEET_STATUSES.NEW.includes(lead.status)) sheetCounts.NEW += 1;
-      else if (LEAD_SHEET_STATUSES.FOLLOW_UP.includes(lead.status)) sheetCounts.FOLLOW_UP += 1;
-      else if (LEAD_SHEET_STATUSES.CLOSED.includes(lead.status)) sheetCounts.CLOSED += 1;
     }
 
-    // Lọc theo Sheet (hoặc status đơn lẻ)
-    if (sheet) {
-      const allowedStatuses = LEAD_SHEET_STATUSES[sheet];
-      allLeads = allLeads.filter((l) => allowedStatuses.includes(l.status));
-    } else if (status) {
+    // Lọc theo status đơn lẻ
+    if (status) {
       allLeads = allLeads.filter((l) => l.status === status);
     }
 
@@ -275,7 +263,6 @@ export class LeadRepository {
     return {
       items: paginatedItems,
       total,
-      sheetCounts,
       statusCounts,
     };
   }
