@@ -31,7 +31,7 @@ export const GetLeadsQuerySchema = z.object({
   state: z.string().optional().default(''),
   assignedTo: z.string().optional(), // Dành cho Admin muốn xem lead của 1 bạn Sales cụ thể
   page: z.coerce.number().int().positive().default(1),
-  limit: z.coerce.number().int().positive().max(100).default(25),
+  limit: z.coerce.number().int().positive().max(5000).default(1000),
   sortBy: z.enum(['createdAt', 'updatedAt', 'nextCallDate', 'restaurantName']).default('createdAt'),
   sortOrder: z.enum(['asc', 'desc']).default('desc'),
 });

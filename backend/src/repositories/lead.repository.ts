@@ -171,7 +171,12 @@ export class LeadRepository {
     search?: string;
     page?: number;
     limit?: number;
-  }): Promise<{ items: Lead[]; total: number; sheetCounts: LeadSheetCounts }> {
+  }): Promise<{
+    items: Lead[];
+    total: number;
+    sheetCounts: LeadSheetCounts;
+    statusCounts: Record<'ALL' | LeadStatus, number>;
+  }> {
     const {
       assignedTo,
       status,
@@ -226,15 +231,28 @@ export class LeadRepository {
       allLeads = allLeads.filter((l) => matchesScheduleFilter(l.nextCallDate, schedule, today));
     }
 
-    // Đếm số lượng cho cả 3 Sheet TRƯỚC khi cắt theo sheet đang chọn
+    // Đếm số lượng cho cả 3 Sheet và 7 trạng thái tách rời TRƯỚC khi cắt theo filter đang chọn
     const sheetCounts: LeadSheetCounts = { NEW: 0, FOLLOW_UP: 0, CLOSED: 0 };
+    const statusCounts: Record<'ALL' | LeadStatus, number> = {
+      ALL: allLeads.length,
+      NEW: 0,
+      CALLING: 0,
+      LOW_INTERESTED: 0,
+      HIGH_INTERESTED: 0,
+      HOT_LEAD: 0,
+      WON: 0,
+      LOST: 0,
+    };
     for (const lead of allLeads) {
+      if (statusCounts[lead.status] !== undefined) {
+        statusCounts[lead.status] += 1;
+      }
       if (LEAD_SHEET_STATUSES.NEW.includes(lead.status)) sheetCounts.NEW += 1;
       else if (LEAD_SHEET_STATUSES.FOLLOW_UP.includes(lead.status)) sheetCounts.FOLLOW_UP += 1;
       else if (LEAD_SHEET_STATUSES.CLOSED.includes(lead.status)) sheetCounts.CLOSED += 1;
     }
 
-    // Lọc theo Sheet (hoặc status đơn lẻ cho Admin)
+    // Lọc theo Sheet (hoặc status đơn lẻ)
     if (sheet) {
       const allowedStatuses = LEAD_SHEET_STATUSES[sheet];
       allLeads = allLeads.filter((l) => allowedStatuses.includes(l.status));
@@ -243,13 +261,9 @@ export class LeadRepository {
     }
 
     // Sắp xếp thứ tự trong bộ nhớ Node.js (<1ms):
-    // - Sheet Follow-Up / Closed: ưu tiên lead vừa chuyển status gần nhất lên đầu
-    // - Sheet New / Mặc định: ưu tiên lead mới tạo lên đầu
+    // Bất kỳ lead nào mới chuyển sang status mới (statusUpdatedAt) hoặc mới tạo sẽ luôn đứng ĐẦU BẢNG
     const getSortTime = (lead: Lead): number => {
-      const timestamp =
-        sheet === 'FOLLOW_UP' || sheet === 'CLOSED'
-          ? lead.statusUpdatedAt || lead.updatedAt || lead.createdAt
-          : lead.createdAt;
+      const timestamp = lead.statusUpdatedAt || lead.updatedAt || lead.createdAt;
       return new Date(timestamp).getTime();
     };
     allLeads.sort((a, b) => getSortTime(b) - getSortTime(a));
@@ -262,6 +276,7 @@ export class LeadRepository {
       items: paginatedItems,
       total,
       sheetCounts,
+      statusCounts,
     };
   }
 
