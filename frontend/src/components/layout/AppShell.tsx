@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Outlet, useNavigate } from 'react-router-dom';
-import { LogOut, Menu, type LucideIcon } from 'lucide-react';
+import { LogOut, Menu, PanelLeftClose, PanelLeftOpen, type LucideIcon } from 'lucide-react';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 
 export type NavBadgeTone = 'neutral' | 'sky' | 'emerald' | 'dot';
@@ -44,8 +44,9 @@ const AVATAR_TONE_CLASSES: Record<'navy' | 'sky', string> = {
 
 const SidebarNavItem: React.FC<{
   item: NavItemConfig;
+  collapsed?: boolean;
   onSelect: (path: string) => void;
-}> = ({ item, onSelect }) => {
+}> = ({ item, collapsed = false, onSelect }) => {
   const Icon = item.icon;
   const inactiveTone =
     item.badgeTone && item.badgeTone !== 'dot' ? item.badgeTone : 'neutral';
@@ -56,8 +57,11 @@ const SidebarNavItem: React.FC<{
   return (
     <button
       type="button"
+      title={collapsed ? item.label : undefined}
       onClick={() => onSelect(item.path)}
-      className={`relative w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-semibold transition-all cursor-pointer ${
+      className={`relative w-full flex items-center ${
+        collapsed ? 'justify-center px-2.5' : 'justify-between px-3.5'
+      } py-2.5 rounded-xl font-semibold transition-all cursor-pointer ${
         item.isActive
           ? 'bg-sky-500/20 text-white border border-sky-400/35 shadow-sm shadow-sky-950/40'
           : 'text-slate-300 hover:bg-white/[0.06] hover:text-white border border-transparent'
@@ -67,18 +71,18 @@ const SidebarNavItem: React.FC<{
         <span className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-sky-400" />
       )}
 
-      <div className="flex items-center gap-3 min-w-0">
+      <div className={`flex items-center ${collapsed ? 'justify-center' : 'gap-3 min-w-0'}`}>
         <Icon
           className={`w-4 h-4 shrink-0 ${item.isActive ? 'text-sky-300' : 'text-slate-400'}`}
         />
-        <span className="truncate">{item.label}</span>
+        {!collapsed && <span className="truncate">{item.label}</span>}
       </div>
 
-      {item.badgeTone === 'dot' && item.isActive && (
+      {!collapsed && item.badgeTone === 'dot' && item.isActive && (
         <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
       )}
 
-      {item.badgeText && (
+      {!collapsed && item.badgeText && (
         <span
           className={`text-[10px] px-2 py-0.5 rounded-full font-bold tabular-nums shrink-0 ${badgeClass}`}
         >
@@ -92,6 +96,8 @@ const SidebarNavItem: React.FC<{
 const SidebarPanel: React.FC<
   Omit<AppShellProps, 'avatarTone'> & {
     avatarTone: 'navy' | 'sky';
+    collapsed?: boolean;
+    onToggleCollapse?: () => void;
     onNavigate: (path: string) => void;
   }
 > = ({
@@ -102,6 +108,8 @@ const SidebarPanel: React.FC<
   userAvatarText,
   userRoleSubtitle,
   avatarTone,
+  collapsed = false,
+  onToggleCollapse,
   onLogout,
   onNavigate,
 }) => (
@@ -109,55 +117,94 @@ const SidebarPanel: React.FC<
     <div className="absolute -top-20 -left-20 w-56 h-56 rounded-full bg-sky-400/10 blur-3xl pointer-events-none" />
     <div className="absolute -bottom-24 -right-16 w-56 h-56 rounded-full bg-sky-500/10 blur-3xl pointer-events-none" />
 
-    <div className="relative z-10 p-5 space-y-6">
-      <button
-        type="button"
-        onClick={() => onNavigate(homePath)}
-        className="w-full flex items-center gap-2.5 pb-4 border-b border-white/10 text-left select-none cursor-pointer group"
+    <div className={`relative z-10 ${collapsed ? 'p-3 space-y-5' : 'p-5 space-y-6'}`}>
+      <div
+        className={`flex items-center ${
+          collapsed ? 'flex-col gap-2.5 pb-3' : 'justify-between gap-2 pb-4'
+        } border-b border-white/10`}
       >
-        <img
-          src="/Skipli_logo_white.png"
-          alt="Skipli Sales Logo"
-          className="h-8 w-auto object-contain shrink-0 transition-transform group-hover:scale-105"
-        />
-        <div>
-          <div className="font-black text-white tracking-tight leading-none text-base">
-            SKIPLI <span className="text-sky-400 font-extrabold">SALES</span>
-          </div>
-          <div className="text-[10px] text-slate-300/70 font-bold tracking-widest uppercase mt-1">
-            {workspaceLabel}
-          </div>
-        </div>
-      </button>
+        <button
+          type="button"
+          onClick={() => onNavigate(homePath)}
+          title="Về trang chủ"
+          className="flex items-center gap-2.5 text-left select-none cursor-pointer group min-w-0"
+        >
+          <img
+            src="/Skipli_logo_white.png"
+            alt="Skipli Sales Logo"
+            className="h-8 w-auto object-contain shrink-0 transition-transform group-hover:scale-105"
+          />
+          {!collapsed && (
+            <div className="min-w-0">
+              <div className="font-black text-white tracking-tight leading-none text-base">
+                SKIPLI <span className="text-sky-400 font-extrabold">SALES</span>
+              </div>
+              <div className="text-[10px] text-slate-300/70 font-bold tracking-widest uppercase mt-1 truncate">
+                {workspaceLabel}
+              </div>
+            </div>
+          )}
+        </button>
+
+        {onToggleCollapse && (
+          <button
+            type="button"
+            onClick={onToggleCollapse}
+            title={collapsed ? 'Mở rộng Sidebar' : 'Thu gọn Sidebar'}
+            aria-label={collapsed ? 'Mở rộng Sidebar' : 'Thu gọn Sidebar'}
+            className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors shrink-0 cursor-pointer"
+          >
+            {collapsed ? (
+              <PanelLeftOpen className="w-4 h-4" />
+            ) : (
+              <PanelLeftClose className="w-4 h-4" />
+            )}
+          </button>
+        )}
+      </div>
 
       <nav className="space-y-5 text-xs">
         {navGroups.map((group) => (
           <div key={group.title} className="space-y-1.5">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400/80 px-3 py-0.5">
-              {group.title}
-            </div>
+            {!collapsed && (
+              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400/80 px-3 py-0.5">
+                {group.title}
+              </div>
+            )}
             {group.items.map((item) => (
-              <SidebarNavItem key={item.id} item={item} onSelect={onNavigate} />
+              <SidebarNavItem
+                key={item.id}
+                item={item}
+                collapsed={collapsed}
+                onSelect={onNavigate}
+              />
             ))}
           </div>
         ))}
       </nav>
     </div>
 
-    <div className="relative z-10 p-3.5 m-4 rounded-2xl bg-white/[0.07] border border-white/10 backdrop-blur-sm flex items-center justify-between gap-2">
+    <div
+      className={`relative z-10 ${
+        collapsed ? 'p-2.5 mx-2 mb-3 flex-col' : 'p-3.5 m-4 justify-between'
+      } rounded-2xl bg-white/[0.07] border border-white/10 backdrop-blur-sm flex items-center gap-2`}
+    >
       <div className="flex items-center gap-2.5 min-w-0">
         <div
+          title={collapsed ? `${userDisplayName} (${userRoleSubtitle})` : undefined}
           className={`w-8 h-8 rounded-full font-black text-xs flex items-center justify-center shrink-0 border ${AVATAR_TONE_CLASSES[avatarTone]}`}
         >
           {userAvatarText}
         </div>
-        <div className="min-w-0">
-          <div className="text-xs font-bold text-white truncate">{userDisplayName}</div>
-          <div className="text-[10px] text-emerald-300 font-semibold flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-            <span className="truncate">{userRoleSubtitle}</span>
+        {!collapsed && (
+          <div className="min-w-0">
+            <div className="text-xs font-bold text-white truncate">{userDisplayName}</div>
+            <div className="text-[10px] text-emerald-300 font-semibold flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              <span className="truncate">{userRoleSubtitle}</span>
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
       <button
@@ -175,6 +222,25 @@ const SidebarPanel: React.FC<
 export const AppShell: React.FC<AppShellProps> = (props) => {
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('skipli_sidebar_collapsed') === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  const handleToggleCollapse = () => {
+    setIsSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('skipli_sidebar_collapsed', String(next));
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  };
 
   const handleNavigate = (path: string) => {
     navigate(path);
@@ -211,8 +277,18 @@ export const AppShell: React.FC<AppShellProps> = (props) => {
         </button>
       </div>
 
-      <aside className="hidden lg:block w-64 shrink-0 sticky top-0 h-screen z-30 border-r border-[#0B2D55] shadow-lg shadow-slate-900/10">
-        <SidebarPanel {...props} avatarTone={avatarTone} onNavigate={handleNavigate} />
+      <aside
+        className={`hidden lg:block ${
+          isSidebarCollapsed ? 'w-[72px]' : 'w-64'
+        } shrink-0 sticky top-0 h-screen z-30 border-r border-[#0B2D55] shadow-lg shadow-slate-900/10 transition-all duration-200`}
+      >
+        <SidebarPanel
+          {...props}
+          avatarTone={avatarTone}
+          collapsed={isSidebarCollapsed}
+          onToggleCollapse={handleToggleCollapse}
+          onNavigate={handleNavigate}
+        />
       </aside>
 
       <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>

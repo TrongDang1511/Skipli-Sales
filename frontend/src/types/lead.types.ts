@@ -25,36 +25,31 @@ export const FOLLOW_UP_STATUSES: LeadStatus[] = [
   'HOT_LEAD',
 ];
 
-// 2.1 CẤU HÌNH 3 SHEET TABS KIỂU GOOGLE SHEET CHO TRANG SALES
+// 2.1 CẤU HÌNH BỘ LỌC 7 TRẠNG THÁI TÁCH RỜI KIỂU GOOGLE SHEET
+export type LeadStatusFilterKey = 'ALL' | LeadStatus;
+export type LeadStatusCounts = Record<LeadStatusFilterKey, number>;
+
+export const LEAD_STATUS_FILTER_TABS: Array<{
+  key: LeadStatusFilterKey;
+  label: string;
+  dotClass: string;
+  noteBgClass: string;
+  activeBadgeClass: string;
+}> = [
+  { key: 'ALL', label: 'Tất cả', dotClass: 'bg-slate-400', noteBgClass: 'bg-slate-100/80 border-slate-200/80 text-slate-600 hover:bg-slate-100', activeBadgeClass: 'bg-slate-200 text-slate-800' },
+  { key: 'NEW', label: 'New (Never Called)', dotClass: 'bg-sky-500', noteBgClass: 'bg-sky-50/90 border-sky-200/80 text-sky-800 hover:bg-sky-100/70', activeBadgeClass: 'bg-sky-100 text-sky-700' },
+  { key: 'CALLING', label: 'Calling', dotClass: 'bg-blue-500', noteBgClass: 'bg-blue-50/90 border-blue-200/80 text-blue-800 hover:bg-blue-100/70', activeBadgeClass: 'bg-blue-100 text-blue-700' },
+  { key: 'LOW_INTERESTED', label: 'Low Interest', dotClass: 'bg-amber-400', noteBgClass: 'bg-amber-50/90 border-amber-200/80 text-amber-800 hover:bg-amber-100/70', activeBadgeClass: 'bg-amber-100 text-amber-800' },
+  { key: 'HIGH_INTERESTED', label: 'High Interest', dotClass: 'bg-orange-500', noteBgClass: 'bg-orange-50/90 border-orange-200/80 text-orange-800 hover:bg-orange-100/70', activeBadgeClass: 'bg-orange-100 text-orange-800' },
+  { key: 'HOT_LEAD', label: 'Hot Leads', dotClass: 'bg-rose-500', noteBgClass: 'bg-rose-50/90 border-rose-200/80 text-rose-800 hover:bg-rose-100/70', activeBadgeClass: 'bg-rose-100 text-rose-700' },
+  { key: 'WON', label: 'Won', dotClass: 'bg-emerald-500', noteBgClass: 'bg-emerald-50/90 border-emerald-200/80 text-emerald-800 hover:bg-emerald-100/70', activeBadgeClass: 'bg-emerald-100 text-emerald-700' },
+  { key: 'LOST', label: 'Lost', dotClass: 'bg-slate-500', noteBgClass: 'bg-slate-100/90 border-slate-300/70 text-slate-700 hover:bg-slate-200/70', activeBadgeClass: 'bg-slate-200 text-slate-700' },
+];
+
+// Giữ type tương thích ngược cho các module cũ nếu có tham chiếu
 export type LeadSheetKey = 'NEW' | 'FOLLOW_UP' | 'CLOSED';
 export type LeadScheduleFilter = 'ALL' | 'TODAY' | 'OVERDUE' | 'UPCOMING' | 'UNSCHEDULED';
 export type LeadSheetCounts = Record<LeadSheetKey, number>;
-
-export const LEAD_SHEETS_CONFIG: Array<{
-  key: LeadSheetKey;
-  label: string;
-  dotClass: string;
-  activeBadgeClass: string;
-}> = [
-  {
-    key: 'NEW',
-    label: 'New',
-    dotClass: 'bg-sky-500',
-    activeBadgeClass: 'bg-sky-100 text-sky-700',
-  },
-  {
-    key: 'FOLLOW_UP',
-    label: 'Follow-Up',
-    dotClass: 'bg-amber-500',
-    activeBadgeClass: 'bg-amber-100 text-amber-800',
-  },
-  {
-    key: 'CLOSED',
-    label: 'Closed (Won / Lost)',
-    dotClass: 'bg-emerald-500',
-    activeBadgeClass: 'bg-emerald-100 text-emerald-700',
-  },
-];
 
 export const SCHEDULE_FILTER_OPTIONS: Array<{ value: LeadScheduleFilter; label: string }> = [
   { value: 'ALL', label: 'Lịch gọi: Tất cả' },
@@ -68,9 +63,7 @@ export const SCHEDULE_FILTER_OPTIONS: Array<{ value: LeadScheduleFilter; label: 
 export interface Lead {
   id: string;                       // Document UID của Firestore
   leadCustomId: string;             // Mã cá nhân tịnh tiến (VD: TR-1001, SH-1001)
-  restaurantName: string;           // Tên nhà hàng / quán ăn
-  address: string;                  // Địa chỉ số nhà / đường
-  city: string;                     // Thành phố
+  restaurantName: string;           // Business Name
   state: string;                    // Mã bang 2 chữ cái viết hoa (VD: VA, CA, TX)
   hotline: string;                  // Số điện thoại chính quán (định dạng hiển thị)
   cleanPhone: string;               // 10 chữ số phẳng để index & tìm kiếm
@@ -80,6 +73,8 @@ export interface Lead {
   ownerEmail: string;               // Email liên hệ của quán/chủ quán
   googleMapsUrl: string;            // Link Google Maps
   facebookUrl: string;              // Link Fanpage Facebook
+  posSystem?: string;               // Hệ thống POS / System đang dùng (Mặc định: Checking...)
+  reviewCount?: number;             // Số lượng review Google (Mặc định: 0)
   status: LeadStatus;               // 1 trong 7 trạng thái  
   assignedTo: string;               // User ID của Sales phụ trách
   assignedPrefix: string;           // Tiền tố Sales (TR, SH, TC...)
@@ -96,20 +91,20 @@ export interface Lead {
   statusUpdatedAt?: string;         // Thời điểm đổi trạng thái   gần nhất (ISO string)
 }
 
-// 4. DTO ĐẦU VÀO FORM TẠO LEAD MỚI (QUICK ADD LEAD FORM)
+// 4. DTO ĐẦU VÀO FORM TẠO LEAD MỚI (KHỚP 100% HÌNH 1 - 12 Ô)
 export interface CreateLeadInput {
   restaurantName: string;           // 🔴 Bắt buộc
   state: string;                    // 🔴 Bắt buộc (Mã 2 ký tự)
   hotline: string;                  // 🔴 Bắt buộc (Định dạng US Phone)
-  address?: string;                 // ⚪ Tùy chọn
-  city?: string;                    // ⚪ Tùy chọn
   ownerName?: string;               // ⚪ Tùy chọn
   ownerPhone?: string;              // ⚪ Tùy chọn
   ownerEmail?: string;              // ⚪ Tùy chọn
   googleMapsUrl?: string;           // ⚪ Tùy chọn
   facebookUrl?: string;             // ⚪ Tùy chọn
+  status?: LeadStatus;              // ⚪ Mặc định NEW
+  posSystem?: string;               // ⚪ Mặc định Checking...
+  reviewCount?: number;             // ⚪ Mặc định 0
   saleNote?: string;                // ⚪ Tùy chọn
-  nextCallDate?: string;            // ⚪ Tùy chọn (Nếu có phải >= Today)
   aiEvaluation?: string;            // ⚪ Tùy chọn
 }
 
@@ -156,6 +151,7 @@ export interface GetLeadsResponse {
   pageSize: number;
   totalPages: number;
   sheetCounts?: LeadSheetCounts;
+  statusCounts?: LeadStatusCounts;
 }
 
 // 8. KẾT QUẢ KIỂM TRA TRÙNG SỐ ĐIỆN THOẠI (<20MS)
@@ -208,7 +204,7 @@ export const CALL_RESULT_CONFIG: Record<
 // 8.2 IMPORT LEADS TỪ EXCEL (PREVIEW & KẾT QUẢ BATCH)
 export type ImportRowStatus = 'VALID' | 'INVALID' | 'DUPLICATE_IN_FILE' | 'DUPLICATE_IN_DB';
 
-export interface ImportLeadPreviewItem extends CreateLeadInput {
+export interface ImportLeadPreviewItem extends Omit<CreateLeadInput, 'status'> {
   rowNumber: number;
   status: ImportRowStatus;
   errorMessage?: string;
@@ -336,66 +332,66 @@ export const LEAD_STATUS_CONFIG: Record<
   }
 > = {
   NEW: {
-    label: 'New',
+    label: 'New (Never Called)',
     description: 'Not yet contacted',
-    bgClass: 'bg-white',
-    textClass: 'text-emerald-600',
-    borderClass: 'border-emerald-400',
-    dotColor: 'bg-emerald-500',
+    bgClass: 'bg-[#E0F2FE]',
+    textClass: 'text-[#0369A1]',
+    borderClass: 'border-[#BAE6FD]',
+    dotColor: 'bg-[#0284C7]',
     isFollowUp: false,
   },
   CALLING: {
     label: 'Calling',
     description: 'In outreach process',
-    bgClass: 'bg-white',
-    textClass: 'text-sky-600',
-    borderClass: 'border-sky-400',
-    dotColor: 'bg-sky-500',
+    bgClass: 'bg-[#FEF08A]',
+    textClass: 'text-[#A16207]',
+    borderClass: 'border-[#FDE047]',
+    dotColor: 'bg-[#CA8A04]',
     isFollowUp: true,
   },
   LOW_INTERESTED: {
-    label: 'Low Interest',
+    label: 'Low Interested',
     description: 'Needs further nurturing',
-    bgClass: 'bg-white',
-    textClass: 'text-amber-600',
-    borderClass: 'border-amber-400',
-    dotColor: 'bg-amber-400',
+    bgClass: 'bg-[#FEF9C3]',
+    textClass: 'text-[#B45309]',
+    borderClass: 'border-[#FDE68A]',
+    dotColor: 'bg-[#D97706]',
     isFollowUp: true,
   },
   HIGH_INTERESTED: {
-    label: 'High Interest',
+    label: 'High Interested',
     description: 'High prospect, inquired pricing',
-    bgClass: 'bg-white',
-    textClass: 'text-indigo-600',
-    borderClass: 'border-indigo-400',
-    dotColor: 'bg-indigo-500',
+    bgClass: 'bg-[#FEF3C7]',
+    textClass: 'text-[#B45309]',
+    borderClass: 'border-[#FCD34D]',
+    dotColor: 'bg-[#D97706]',
     isFollowUp: true,
   },
   HOT_LEAD: {
-    label: 'Hot',
+    label: 'Hot (70-80%)',
     description: '70-80% close probability',
-    bgClass: 'bg-white',
-    textClass: 'text-rose-600',
-    borderClass: 'border-rose-400',
-    dotColor: 'bg-rose-500',
+    bgClass: 'bg-[#FFEDD5]',
+    textClass: 'text-[#C2410C]',
+    borderClass: 'border-[#FDBA74]',
+    dotColor: 'bg-[#EA580C]',
     isFollowUp: true,
   },
   WON: {
-    label: 'Won',
+    label: 'Won (Signed Deal)',
     description: 'Deal closed & signed',
-    bgClass: 'bg-white',
-    textClass: 'text-blue-600',
-    borderClass: 'border-blue-500',
-    dotColor: 'bg-blue-600',
+    bgClass: 'bg-[#DCFCE7]',
+    textClass: 'text-[#15803D]',
+    borderClass: 'border-[#86EFAC]',
+    dotColor: 'bg-[#16A34A]',
     isFollowUp: false,
   },
   LOST: {
-    label: 'Lost',
+    label: 'Lost (Declined)',
     description: 'Deal lost or declined',
-    bgClass: 'bg-white',
-    textClass: 'text-slate-500',
-    borderClass: 'border-slate-300',
-    dotColor: 'bg-slate-400',
+    bgClass: 'bg-[#FFE4E6]',
+    textClass: 'text-[#BE123C]',
+    borderClass: 'border-[#FECDD3]',
+    dotColor: 'bg-[#E11D48]',
     isFollowUp: false,
   },
 };

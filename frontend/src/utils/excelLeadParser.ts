@@ -66,13 +66,13 @@ export async function parseLeadsExcelFile(file: File): Promise<ParsedExcelRow[]>
       restaurantName,
       state,
       hotline,
-      address: pickField(raw, ['address', 'diachi']),
-      city: pickField(raw, ['city', 'thanhpho']),
       ownerName: pickField(raw, ['ownername', 'owner', 'chuquan', 'tenchuquan']),
       ownerPhone: pickField(raw, ['ownerphone', 'sdtchuquan']),
       ownerEmail: pickField(raw, ['owneremail', 'email']),
       googleMapsUrl: pickField(raw, ['googlemapsurl', 'googlemaps', 'maps']),
       facebookUrl: pickField(raw, ['facebookurl', 'facebook', 'fb']),
+      posSystem: pickField(raw, ['possystem', 'pos', 'system']) || 'Checking...',
+      reviewCount: Number.parseInt(pickField(raw, ['reviewcount', 'review', 'reviews']) || '0', 10) || 0,
       saleNote: pickField(raw, ['salenote', 'note', 'ghichu']),
     };
 
@@ -94,14 +94,14 @@ export function downloadLeadImportTemplate(): void {
     {
       restaurantName: 'Pho Saigon 168',
       state: 'CA',
-      city: 'San Jose',
-      address: '1234 Story Rd',
       hotline: '(408) 555-0199',
       ownerName: 'Nguyen Van A',
       ownerPhone: '',
       ownerEmail: '',
       googleMapsUrl: '',
       facebookUrl: '',
+      posSystem: 'Checking...',
+      reviewCount: 0,
       saleNote: 'Khách tiềm năng khu vực San Jose',
     },
   ];
@@ -112,25 +112,28 @@ export function downloadLeadImportTemplate(): void {
 }
 
 /**
- * Xuất danh sách Lead hiện tại ra file Excel (.xlsx) với 18 cột chuẩn tiếng Việt
+ * Xuất danh sách Lead hiện tại ra file Excel (.xlsx) chuẩn 17 cột mới
  */
 export function exportLeadsToExcel(leads: Lead[], fileNamePrefix = 'Skipli_Leads'): void {
   const rows = leads.map((lead, idx) => ({
     STT: idx + 1,
-    'Mã Lead': lead.leadCustomId,
-    'Tên Nhà Hàng': lead.restaurantName,
-    Bang: lead.state,
-    'Thành Phố': lead.city || '',
-    'Địa Chỉ': lead.address || '',
+    'Lead ID': lead.leadCustomId,
+    'Business Name': lead.restaurantName,
+    State: lead.state,
+    Status: LEAD_STATUS_CONFIG[lead.status]?.label || lead.status,
     Hotline: lead.hotline,
-    'Chủ Quán': lead.ownerName || '',
-    'SĐT Chủ Quán': lead.ownerPhone || '',
+    'Owner Name': lead.ownerName || '',
+    'Owner Phone': lead.ownerPhone || '',
     Email: lead.ownerEmail || '',
-    'Trạng Thái': LEAD_STATUS_CONFIG[lead.status]?.label || lead.status,
+    'Google Maps': lead.googleMapsUrl || '',
+    Facebook: lead.facebookUrl || '',
+    'Review #': lead.reviewCount ?? 0,
+    'POS / System': lead.posSystem || 'Checking...',
+    'AI Evaluation / Research Note': lead.aiEvaluation || '',
+    'Sale Note': lead.latestNote || '',
+    'Next Call Date': lead.nextCallDate || '',
+    'Created Date': lead.createdAt ? lead.createdAt.slice(0, 10) : '',
     'Phụ Trách': lead.assignedName || 'Chưa phân công',
-    'Số Cuộc Gọi': lead.callCount ?? 0,
-    'Hẹn Gọi Lại': lead.nextCallDate || '',
-    'Gọi Gần Nhất': lead.lastCallDate || '',
     'Doanh Thu Deal ($)': lead.dealValue ?? 0,
     'Lý Do Lost': lead.lostReason || '',
     'Ghi Chú Mới Nhất': lead.latestNote || '',

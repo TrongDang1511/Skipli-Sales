@@ -2,8 +2,8 @@
  * ==============================================================================
  * DỰ ÁN: SKIPLI SALES INTERNAL CRM
  * FILE: frontend/src/components/lead/QuickAddLeadModal.tsx
- * PHÂN LOẠI: UI COMPONENT (MODAL THÊM LEAD TỐC ĐỘ CAO)
- * VAI TRÒ: Form Thêm Mới Chuẩn UX/UI Thêm Nhân Sự, Tự Format SĐT Mỹ, Chống Trùng 20ms, Phím Tắt Ctrl+Enter
+ * PHÂN LOẠI: UI COMPONENT (MODAL THÊM LEAD TỐC ĐỘ CAO - KHỚP 100% HÌNH 1)
+ * VAI TRÒ: Form 3 Cột Gọn Gàng (12 Trường Chuẩn Excel), Tự Format SĐT Mỹ, Chống Trùng 20ms, Phím Tắt Ctrl+Enter
  * ==============================================================================
  */
 
@@ -17,20 +17,25 @@ import {
   Smartphone,
   Navigation,
   Mail,
-  Globe,
   Share2,
-  Calendar,
-  Sparkles,
   FileText,
   CheckCircle2,
   AlertCircle,
   ShieldCheck,
   PlusCircle,
   Loader2,
-  Zap,
+  Monitor,
+  Star,
+  Tag,
 } from 'lucide-react';
 import { leadApi, extractApiErrorMessage } from '../../services/lead.api';
-import { Lead, CreateLeadInput, US_STATES } from '../../types/lead.types';
+import {
+  Lead,
+  LeadStatus,
+  CreateLeadInput,
+  LEAD_STATUS_CONFIG,
+  US_STATES,
+} from '../../types/lead.types';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 
@@ -47,7 +52,6 @@ export const formatUsPhoneNumber = (raw: string): string => {
   const digits = raw.replace(/\D/g, '');
   if (!digits) return '';
 
-  // Xử lý tiền tố '1' nếu có
   const cleanDigits = digits.length === 11 && digits.startsWith('1') ? digits.slice(1) : digits;
 
   if (cleanDigits.length <= 3) {
@@ -59,6 +63,16 @@ export const formatUsPhoneNumber = (raw: string): string => {
   return `(${cleanDigits.slice(0, 3)}) ${cleanDigits.slice(3, 6)}-${cleanDigits.slice(6, 10)}`;
 };
 
+const STATUS_OPTIONS: LeadStatus[] = [
+  'NEW',
+  'CALLING',
+  'LOW_INTERESTED',
+  'HIGH_INTERESTED',
+  'HOT_LEAD',
+  'WON',
+  'LOST',
+];
+
 export const QuickAddLeadModal: React.FC<QuickAddLeadModalProps> = ({
   isOpen,
   onClose,
@@ -68,73 +82,100 @@ export const QuickAddLeadModal: React.FC<QuickAddLeadModalProps> = ({
   const toast = useToast();
   const restaurantInputRef = useRef<HTMLInputElement>(null);
 
-  // Ngày hôm nay theo định dạng YYYY-MM-DD phục vụ ràng buộc min của datepicker
-  const today = new Date().toISOString().slice(0, 10);
-
-  // State các trường dữ liệu
+  // 12 TRƯỜNG KHỚP 100% KHUNG NHẬP LIỆU LEAD MỚI (HÌNH 1)
+  // Cột 1
   const [restaurantName, setRestaurantName] = useState('');
-  const [state, setState] = useState('VA');
-  const [city, setCity] = useState('');
-  const [address, setAddress] = useState('');
   const [hotline, setHotline] = useState('');
+  const [state, setState] = useState('CA');
+  const [googleMapsUrl, setGoogleMapsUrl] = useState('');
+  // Cột 2
   const [ownerName, setOwnerName] = useState('');
   const [ownerPhone, setOwnerPhone] = useState('');
   const [ownerEmail, setOwnerEmail] = useState('');
-  const [googleMapsUrl, setGoogleMapsUrl] = useState('');
   const [facebookUrl, setFacebookUrl] = useState('');
-  const [nextCallDate, setNextCallDate] = useState('');
-  const [aiEvaluation, setAiEvaluation] = useState('');
+  // Cột 3
+  const [status, setStatus] = useState<LeadStatus>('NEW');
+  const [posSystem, setPosSystem] = useState('');
+  const [reviewCount, setReviewCount] = useState('0');
   const [saleNote, setSaleNote] = useState('');
 
   // Tùy chọn giữ modal mở để nhập liên tiếp hàng loạt quán
   const [keepOpen, setKeepOpen] = useState(false);
 
-  // State kiểm tra trùng số điện thoại thời gian thực (<20ms)
+  // State kiểm tra trùng số điện thoại Real-time (Debounce)
   const [isCheckingPhone, setIsCheckingPhone] = useState(false);
-  const [phoneDuplicateError, setPhoneDuplicateError] = useState<string | null>(null);
-  const [isPhoneValid, setIsPhoneValid] = useState(false);
+  const [phoneCheckStatus, setPhoneCheckStatus] = useState<
+    'idle' | 'available' | 'duplicate' | 'invalid'
+  >('idle');
+  const [duplicateWarningMsg, setDuplicateWarningMsg] = useState('');
 
-  // State kiểm tra trùng số điện thoại chủ quán
   const [isCheckingOwnerPhone, setIsCheckingOwnerPhone] = useState(false);
-  const [ownerPhoneDuplicateError, setOwnerPhoneDuplicateError] = useState<string | null>(null);
+  const [ownerPhoneCheckStatus, setOwnerPhoneCheckStatus] = useState<
+    'idle' | 'available' | 'duplicate'
+  >('idle');
+  const [duplicateOwnerWarningMsg, setDuplicateOwnerWarningMsg] = useState('');
 
-  // State trạng thái form
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [formError, setFormError] = useState('');
 
-  // Tự động focus vào ô Tên nhà hàng khi mở Modal
+  const resetForm = useCallback(() => {
+    setRestaurantName('');
+    setHotline('');
+    setState('CA');
+    setGoogleMapsUrl('');
+    setOwnerName('');
+    setOwnerPhone('');
+    setOwnerEmail('');
+    setFacebookUrl('');
+    setStatus('NEW');
+    setPosSystem('');
+    setReviewCount('0');
+    setSaleNote('');
+    setPhoneCheckStatus('idle');
+    setDuplicateWarningMsg('');
+    setOwnerPhoneCheckStatus('idle');
+    setDuplicateOwnerWarningMsg('');
+  }, []);
+
   useEffect(() => {
     if (isOpen) {
       setTimeout(() => {
         restaurantInputRef.current?.focus();
       }, 100);
+    } else {
+      resetForm();
     }
-  }, [isOpen]);
+  }, [isOpen, resetForm]);
 
-  // Debounce kiểm tra trùng Hotline (<20ms)
+  // Kiểm tra trùng Hotline real-time (<20ms)
   useEffect(() => {
-    const rawDigits = hotline.replace(/\D/g, '');
-    const cleanDigits = rawDigits.length === 11 && rawDigits.startsWith('1') ? rawDigits.slice(1) : rawDigits;
-
-    if (cleanDigits.length < 10) {
-      setPhoneDuplicateError(null);
-      setIsPhoneValid(false);
+    const digits = hotline.replace(/\D/g, '');
+    if (!digits) {
+      setPhoneCheckStatus('idle');
+      setDuplicateWarningMsg('');
+      return;
+    }
+    if (digits.length < 10) {
+      setPhoneCheckStatus('invalid');
+      setDuplicateWarningMsg('');
       return;
     }
 
     const timer = setTimeout(async () => {
       setIsCheckingPhone(true);
       try {
-        const res = await leadApi.checkPhoneDuplicate(cleanDigits);
+        const res = await leadApi.checkPhoneDuplicate(hotline);
         if (res.isDuplicate) {
-          setPhoneDuplicateError(res.message || 'Số điện thoại này đã tồn tại trong hệ thống!');
-          setIsPhoneValid(false);
+          setPhoneCheckStatus('duplicate');
+          setDuplicateWarningMsg(
+            res.message ||
+              `Số này đã tồn tại trên hệ thống (Quán: ${res.existingLead?.restaurantName || 'Đã có'})!`
+          );
         } else {
-          setPhoneDuplicateError(null);
-          setIsPhoneValid(true);
+          setPhoneCheckStatus('available');
+          setDuplicateWarningMsg('');
         }
-      } catch (err: any) {
-        console.error('Lỗi kiểm tra trùng SĐT:', err);
+      } catch {
+        setPhoneCheckStatus('idle');
       } finally {
         setIsCheckingPhone(false);
       }
@@ -143,29 +184,31 @@ export const QuickAddLeadModal: React.FC<QuickAddLeadModalProps> = ({
     return () => clearTimeout(timer);
   }, [hotline]);
 
-  // Debounce kiểm tra trùng SĐT chủ quán (<20ms)
+  // Kiểm tra trùng SĐT Chủ quán real-time
   useEffect(() => {
-    const rawDigits = ownerPhone.replace(/\D/g, '');
-    const cleanDigits = rawDigits.length === 11 && rawDigits.startsWith('1') ? rawDigits.slice(1) : rawDigits;
-
-    if (cleanDigits.length < 10) {
-      setOwnerPhoneDuplicateError(null);
+    const digits = ownerPhone.replace(/\D/g, '');
+    if (!digits || digits.length < 10) {
+      setOwnerPhoneCheckStatus('idle');
+      setDuplicateOwnerWarningMsg('');
       return;
     }
 
     const timer = setTimeout(async () => {
       setIsCheckingOwnerPhone(true);
       try {
-        const res = await leadApi.checkPhoneDuplicate(cleanDigits);
+        const res = await leadApi.checkPhoneDuplicate(ownerPhone);
         if (res.isDuplicate) {
-          setOwnerPhoneDuplicateError(
-            `SĐT chủ trùng với "${res.existingLead?.restaurantName}" (Do ${res.existingLead?.assignedName} phụ trách)`
+          setOwnerPhoneCheckStatus('duplicate');
+          setDuplicateOwnerWarningMsg(
+            res.message ||
+              `Số chủ quán đã trùng với lead "${res.existingLead?.restaurantName || 'Đã có'}"!`
           );
         } else {
-          setOwnerPhoneDuplicateError(null);
+          setOwnerPhoneCheckStatus('available');
+          setDuplicateOwnerWarningMsg('');
         }
-      } catch (err: any) {
-        console.error('Lỗi kiểm tra trùng SĐT chủ:', err);
+      } catch {
+        setOwnerPhoneCheckStatus('idle');
       } finally {
         setIsCheckingOwnerPhone(false);
       }
@@ -174,60 +217,28 @@ export const QuickAddLeadModal: React.FC<QuickAddLeadModalProps> = ({
     return () => clearTimeout(timer);
   }, [ownerPhone]);
 
-  // Reset toàn bộ trường form về mặc định
-  const resetForm = useCallback(() => {
-    setRestaurantName('');
-    setState('VA');
-    setCity('');
-    setAddress('');
-    setHotline('');
-    setOwnerName('');
-    setOwnerPhone('');
-    setOwnerEmail('');
-    setGoogleMapsUrl('');
-    setFacebookUrl('');
-    setNextCallDate('');
-    setAiEvaluation('');
-    setSaleNote('');
-    setFormError('');
-    setPhoneDuplicateError(null);
-    setOwnerPhoneDuplicateError(null);
-    setIsPhoneValid(false);
-    setTimeout(() => {
-      restaurantInputRef.current?.focus();
-    }, 50);
-  }, []);
-
-  // Xử lý gửi form tạo Lead
   const handleSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    setFormError('');
 
-    // Validation cơ bản
-    if (!restaurantName.trim()) {
-      setFormError('Vui lòng nhập tên nhà hàng!');
+    if (!restaurantName.trim() || restaurantName.trim().length < 2) {
+      toast.warning('Vui lòng nhập Tên nhà hàng (ít nhất 2 ký tự)!');
       restaurantInputRef.current?.focus();
       return;
     }
 
-    const cleanHotline = hotline.replace(/\D/g, '');
-    if (cleanHotline.length < 10) {
-      setFormError('Số điện thoại hotline phải có đủ ít nhất 10 số!');
+    const hotlineDigits = hotline.replace(/\D/g, '');
+    if (hotlineDigits.length < 10) {
+      toast.warning('Vui lòng nhập Hotline hợp lệ (đủ 10 chữ số Mỹ)!');
       return;
     }
 
-    if (phoneDuplicateError) {
-      setFormError('Vui lòng sử dụng số điện thoại khác, số này đã có trong hệ thống!');
+    if (phoneCheckStatus === 'duplicate') {
+      toast.error('Hotline này đã bị trùng trên hệ thống, không thể tạo mới!');
       return;
     }
 
-    if (ownerPhoneDuplicateError) {
-      setFormError('Số điện thoại của chủ quán đã bị trùng trong hệ thống!');
-      return;
-    }
-
-    if (nextCallDate && nextCallDate < today) {
-      setFormError('Ngày hẹn gọi lại không được nằm trong quá khứ!');
+    if (ownerPhoneCheckStatus === 'duplicate') {
+      toast.error('SĐT chủ quán này đã bị trùng trên hệ thống, vui lòng kiểm tra lại!');
       return;
     }
 
@@ -237,76 +248,70 @@ export const QuickAddLeadModal: React.FC<QuickAddLeadModalProps> = ({
         restaurantName: restaurantName.trim(),
         state: state.toUpperCase().trim(),
         hotline: hotline.trim(),
-        city: city.trim(),
-        address: address.trim(),
-        ownerName: ownerName.trim(),
-        ownerPhone: ownerPhone.trim(),
-        ownerEmail: ownerEmail.trim(),
-        googleMapsUrl: googleMapsUrl.trim(),
-        facebookUrl: facebookUrl.trim(),
-        saleNote: saleNote.trim(),
-        nextCallDate: nextCallDate ? nextCallDate.trim() : undefined,
-        aiEvaluation: aiEvaluation.trim(),
+        ownerName: ownerName.trim() || undefined,
+        ownerPhone: ownerPhone.trim() || undefined,
+        ownerEmail: ownerEmail.trim() || undefined,
+        googleMapsUrl: googleMapsUrl.trim() || undefined,
+        facebookUrl: facebookUrl.trim() || undefined,
+        status,
+        posSystem: posSystem.trim() || 'Checking...',
+        reviewCount: Math.max(0, Number.parseInt(reviewCount || '0', 10) || 0),
+        saleNote: saleNote.trim() || undefined,
       };
 
       const res = await leadApi.createLead(payload);
-      toast.success(res.message || `Đã thêm thành công nhà hàng "${res.lead.restaurantName}"!`);
+      const created = res.lead;
+      toast.success(`Đã tạo thành công "${created.restaurantName}" (${created.leadCustomId})!`);
 
-      if (onLeadCreated && res.lead) {
-        onLeadCreated(res.lead);
+      if (onLeadCreated) {
+        onLeadCreated(created);
       }
 
       if (keepOpen) {
         resetForm();
+        setTimeout(() => restaurantInputRef.current?.focus(), 60);
       } else {
-        resetForm();
         onClose();
       }
     } catch (err: any) {
-      const msg = extractApiErrorMessage(err, 'Tạo nhà hàng mới thất bại!');
-      setFormError(msg);
-      toast.error(msg);
+      toast.error(extractApiErrorMessage(err));
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  // Lắng nghe phím tắt Ctrl + Enter (hoặc Cmd + Enter) để submit nhanh & phím Esc để đóng
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-        e.preventDefault();
-        handleSubmit();
-      } else if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, handleSubmit, onClose]);
+  // Phím tắt Ctrl + Enter để lưu nhanh
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      e.preventDefault();
+      if (!isSubmitting) handleSubmit();
+    }
+  };
 
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-fade-in">
-      <div className="bg-white rounded-3xl shadow-2xl border border-slate-200/80 w-full max-w-4xl overflow-hidden animate-scale-in max-h-[92vh] flex flex-col">
-        {/* =================================================================== */}
-        {/* HEADER MODAL: PHONG CÁCH CHUẨN THÊM NHÂN VIÊN                      */}
-        {/* =================================================================== */}
-        <div className="p-6 bg-[#FAF8F5] border-b border-slate-200 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-[#071E3D] text-white flex items-center justify-center shadow-xs">
-              <Store className="w-5 h-5 text-sky-300" />
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto"
+      onKeyDown={handleKeyDown}
+    >
+      <div className="bg-white w-full max-w-4xl rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-auto">
+        {/* Header Deep Navy chuẩn Skipli */}
+        <div className="bg-[#071E3D] text-white px-5 py-4 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-sky-500/20 border border-sky-400/30 flex items-center justify-center shrink-0">
+              <PlusCircle className="w-5 h-5 text-sky-300" />
             </div>
-            <div>
-              <h3 className="text-lg font-black text-slate-900 tracking-tight">
-                Thêm Nhà Hàng Tiềm Năng (Lead Mới)
-              </h3>
-              <p className="text-xs text-slate-400 mt-0.5">
-                Khởi tạo dữ liệu khách hàng nhà hàng, tự động cấp mã định danh cá nhân và chống trùng
+            <div className="min-w-0">
+              <h2 className="text-sm sm:text-base font-black tracking-tight uppercase">
+                Khung Nhập Liệu Lead Mới
+              </h2>
+              <p className="text-[11px] text-slate-300 truncate">
+                Mã định danh tự động theo tiền tố{' '}
+                <span className="font-mono font-bold text-sky-300">
+                  [{user?.salesPrefix || 'LD'}]
+                </span>{' '}
+                • Nhấn <kbd className="px-1.5 py-0.5 rounded bg-white/15 font-mono">Ctrl+Enter</kbd> để lưu nhanh
               </p>
             </div>
           </div>
@@ -314,460 +319,329 @@ export const QuickAddLeadModal: React.FC<QuickAddLeadModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+            className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            aria-label="Đóng"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Thông báo lỗi tổng (nếu có) */}
-        {formError && (
-          <div className="mx-6 mt-4 p-3.5 bg-red-50 border border-red-200 rounded-xl flex items-start gap-2.5 text-xs text-red-700 shrink-0">
-            <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
-            <span>{formError}</span>
-          </div>
-        )}
-
-        {/* =================================================================== */}
-        {/* BODY MODAL: BỐ CỤC 2 CỘT (7 CỘT TRÁI - 5 CỘT PHẢI)                 */}
-        {/* =================================================================== */}
-        <div className="p-6 overflow-y-auto flex-1">
-          <form id="quick-add-lead-form" onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-12 gap-6">
-            {/* --------------------------------------------------------------- */}
-            {/* CỘT TRÁI (7 / 12 CỘT): CÁC TRƯỜNG NHẬP LIỆU CỐT LÕI               */}
-            {/* --------------------------------------------------------------- */}
-            <div className="md:col-span-7 space-y-5">
-              {/* NHÓM 1: THÔNG TIN CỐT LÕI (BẮT BUỘC) */}
+        {/* Form Body: Lưới 3 cột y chang Hình 1 */}
+        <form onSubmit={handleSubmit} className="p-5 space-y-5">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {/* ==================== CỘT 1 ==================== */}
+            <div className="space-y-3.5">
+              {/* 1. Business Name:* */}
               <div>
-                <div className="flex items-center gap-2 mb-3">
-                  <span className="w-2 h-2 rounded-full bg-sky-600" />
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                    Thông Tin Quán Bắt Buộc
-                  </h4>
-                </div>
-
-                <div className="space-y-3">
-                  {/* Tên nhà hàng */}
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Tên Nhà Hàng / Quán Ăn <span className="text-rose-500">*</span>
-                    </label>
-                    <div className="relative">
-                      <Store className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                      <input
-                        ref={restaurantInputRef}
-                        type="text"
-                        value={restaurantName}
-                        onChange={(e) => setRestaurantName(e.target.value)}
-                        placeholder="VD: Phở 79 Little Saigon"
-                        required
-                        className="w-full pl-10 pr-4 py-2 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all shadow-2xs"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Bang & Thành phố (Grid 2 cột) */}
-                  <div className="grid grid-cols-2 gap-3">
-                    {/* Bang */}
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
-                        Bang <span className="text-rose-500">*</span>
-                      </label>
-                      <div className="relative">
-                        <MapPin className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                        <select
-                          value={state}
-                          onChange={(e) => setState(e.target.value)}
-                          required
-                          className="w-full pl-10 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all shadow-2xs appearance-none cursor-pointer"
-                        >
-                          {US_STATES.map((st) => (
-                            <option key={st.code} value={st.code}>
-                              {st.code} - {st.name}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
-
-                    {/* Thành phố */}
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
-                        Thành Phố
-                      </label>
-                      <input
-                        type="text"
-                        value={city}
-                        onChange={(e) => setCity(e.target.value)}
-                        placeholder="VD: Westminster"
-                        className="w-full px-3.5 py-2 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all shadow-2xs"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Hotline nhà hàng (Có Format và Quét Trùng Chéo) */}
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Hotline Nhà Hàng (Quét Trùng 20ms) <span className="text-rose-500">*</span>
-                    </label>
-                    <div className="relative">
-                      <Phone className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                      <input
-                        type="text"
-                        value={hotline}
-                        onChange={(e) => setHotline(formatUsPhoneNumber(e.target.value))}
-                        placeholder="(804) 676-8299"
-                        required
-                        className={`w-full pl-10 pr-10 py-2 bg-white border rounded-xl text-xs font-mono font-bold text-slate-800 placeholder-slate-400 focus:outline-none transition-all shadow-2xs ${
-                          phoneDuplicateError
-                            ? 'border-rose-400 focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 bg-rose-50/20'
-                            : isPhoneValid
-                            ? 'border-emerald-400 focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 bg-emerald-50/20'
-                            : 'border-slate-200 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500'
-                        }`}
-                      />
-                      <div className="absolute right-3 top-1/2 -translate-y-1/2">
-                        {isCheckingPhone && (
-                          <Loader2 className="w-4 h-4 text-sky-500 animate-spin" />
-                        )}
-                        {!isCheckingPhone && isPhoneValid && (
-                          <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-                        )}
-                        {!isCheckingPhone && phoneDuplicateError && (
-                          <AlertCircle className="w-4 h-4 text-rose-500" />
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Báo lỗi trùng Hotline */}
-                    {phoneDuplicateError && (
-                      <p className="mt-1 text-[11px] font-medium text-rose-600 flex items-center gap-1">
-                        <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                        <span>{phoneDuplicateError}</span>
-                      </p>
-                    )}
-                    {isPhoneValid && !phoneDuplicateError && (
-                      <p className="mt-1 text-[11px] font-medium text-emerald-600 flex items-center gap-1">
-                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                        <span>Số điện thoại hợp lệ, chưa có trong hệ thống Skipli</span>
-                      </p>
-                    )}
-                  </div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                  Business Name <span className="text-rose-500">*</span>
+                </label>
+                <div className="relative">
+                  <Store className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    ref={restaurantInputRef}
+                    type="text"
+                    value={restaurantName}
+                    onChange={(e) => setRestaurantName(e.target.value)}
+                    placeholder="VD: Pho 79 Restaurant"
+                    className="w-full pl-8 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500 transition-all"
+                    required
+                  />
                 </div>
               </div>
 
-              {/* NHÓM 2: THÔNG TIN BỔ SUNG & CHỦ QUÁN (TÙY CHỌN) */}
-              <div className="pt-3 border-t border-slate-100">
-                <div className="flex items-center justify-between mb-3">
-                  <div className="flex items-center gap-2">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                    <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                      Thông Tin Bổ Sung & Chủ Quán
-                    </h4>
-                  </div>
-                  <span className="text-[10px] text-slate-400 font-semibold bg-slate-100 px-2 py-0.5 rounded-full">
-                    Không bắt buộc
-                  </span>
+              {/* 2. Hotline / Phone:* */}
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-[11px] font-bold text-slate-700">
+                    Hotline / Phone <span className="text-rose-500">*</span>
+                  </label>
+                  {isCheckingPhone && (
+                    <span className="text-[10px] text-sky-600 flex items-center gap-1">
+                      <Loader2 className="w-3 h-3 animate-spin" /> Đang kiểm tra...
+                    </span>
+                  )}
+                  {!isCheckingPhone && phoneCheckStatus === 'available' && (
+                    <span className="text-[10px] text-emerald-600 font-semibold flex items-center gap-1">
+                      <ShieldCheck className="w-3 h-3" /> Số hợp lệ
+                    </span>
+                  )}
+                  {!isCheckingPhone && phoneCheckStatus === 'duplicate' && (
+                    <span className="text-[10px] text-rose-600 font-bold flex items-center gap-1">
+                      <AlertCircle className="w-3 h-3" /> Đã trùng!
+                    </span>
+                  )}
                 </div>
-
-                <div className="space-y-3">
-                  {/* Tên chủ quán & SĐT di động chủ */}
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
-                        Tên Chủ Quán
-                      </label>
-                      <div className="relative">
-                        <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                        <input
-                          type="text"
-                          value={ownerName}
-                          onChange={(e) => setOwnerName(e.target.value)}
-                          placeholder="VD: Anh Dũng"
-                          className="w-full pl-10 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all shadow-2xs"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
-                        SĐT Di Động Chủ
-                      </label>
-                      <div className="relative">
-                        <Smartphone className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                        <input
-                          type="text"
-                          value={ownerPhone}
-                          onChange={(e) => setOwnerPhone(formatUsPhoneNumber(e.target.value))}
-                          placeholder="(714) 555-0192"
-                          className={`w-full pl-10 pr-9 py-2 bg-white border rounded-xl text-xs font-mono font-medium text-slate-800 placeholder-slate-400 focus:outline-none transition-all shadow-2xs ${
-                            ownerPhoneDuplicateError
-                              ? 'border-rose-400 focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 bg-rose-50/20'
-                              : 'border-slate-200 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500'
-                          }`}
-                        />
-                        <div className="absolute right-3 top-1/2 -translate-y-1/2">
-                          {isCheckingOwnerPhone && (
-                            <Loader2 className="w-4 h-4 text-sky-500 animate-spin" />
-                          )}
-                          {!isCheckingOwnerPhone && ownerPhoneDuplicateError && (
-                            <AlertCircle className="w-4 h-4 text-rose-500" />
-                          )}
-                        </div>
-                      </div>
-                      {ownerPhoneDuplicateError && (
-                        <p className="mt-1 text-[11px] font-medium text-rose-600">
-                          {ownerPhoneDuplicateError}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Địa chỉ quán */}
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Địa Chỉ Quán
-                    </label>
-                    <div className="relative">
-                      <Navigation className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                      <input
-                        type="text"
-                        value={address}
-                        onChange={(e) => setAddress(e.target.value)}
-                        placeholder="VD: 9941 Bolsa Ave"
-                        className="w-full pl-10 pr-4 py-2 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all shadow-2xs"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Email & Ngày hẹn gọi lại */}
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
-                        Email Chủ Quán
-                      </label>
-                      <div className="relative">
-                        <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                        <input
-                          type="email"
-                          value={ownerEmail}
-                          onChange={(e) => setOwnerEmail(e.target.value)}
-                          placeholder="contact@pho79.com"
-                          className="w-full pl-10 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all shadow-2xs"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
-                        Hẹn Gọi Lại (≥ Hôm Nay)
-                      </label>
-                      <div className="relative">
-                        <Calendar className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                        <input
-                          type="date"
-                          min={today}
-                          value={nextCallDate}
-                          onChange={(e) => setNextCallDate(e.target.value)}
-                          className="w-full pl-10 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all shadow-2xs cursor-pointer"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Links: Google Maps & Facebook */}
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
-                        Link Google Maps
-                      </label>
-                      <div className="relative">
-                        <Globe className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                        <input
-                          type="url"
-                          value={googleMapsUrl}
-                          onChange={(e) => setGoogleMapsUrl(e.target.value)}
-                          placeholder="https://maps.app.goo.gl/..."
-                          className="w-full pl-10 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all shadow-2xs"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
-                        Link Facebook Quán
-                      </label>
-                      <div className="relative">
-                        <Share2 className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                        <input
-                          type="url"
-                          value={facebookUrl}
-                          onChange={(e) => setFacebookUrl(e.target.value)}
-                          placeholder="https://facebook.com/..."
-                          className="w-full pl-10 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all shadow-2xs"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Ghi chú & Đánh giá sơ bộ */}
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Ghi Chú Ban Đầu / Đánh Giá
-                    </label>
-                    <div className="relative">
-                      <FileText className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
-                      <textarea
-                        rows={2}
-                        value={saleNote}
-                        onChange={(e) => setSaleNote(e.target.value)}
-                        placeholder="Nội dung tóm tắt khi tìm thấy quán (VD: Quán đông khách, menu trên Facebook rất đa dạng...)"
-                        className="w-full pl-10 pr-4 py-2 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all shadow-2xs resize-none"
-                      />
-                    </div>
-                  </div>
+                <div className="relative">
+                  <Phone className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={hotline}
+                    onChange={(e) => setHotline(formatUsPhoneNumber(e.target.value))}
+                    placeholder="(714) 555-0199"
+                    className={`w-full pl-8 pr-3 py-2 text-xs rounded-xl border transition-all focus:outline-none focus:ring-2 ${
+                      phoneCheckStatus === 'duplicate'
+                        ? 'bg-rose-50 border-rose-300 focus:ring-rose-500/30'
+                        : 'bg-slate-50 border-slate-200 focus:bg-white focus:ring-sky-500/30 focus:border-sky-500'
+                    }`}
+                    required
+                  />
                 </div>
+                {duplicateWarningMsg && (
+                  <p className="text-[10px] text-rose-600 mt-1 font-medium">{duplicateWarningMsg}</p>
+                )}
+              </div>
 
-                {/* DÒNG GỢI Ý THÔNG MINH */}
-                <div className="mt-3.5 p-3 rounded-xl bg-sky-50/70 border border-sky-100/80 text-[11px] text-sky-900 leading-relaxed flex items-start gap-2">
-                  <Sparkles className="w-4 h-4 text-sky-600 shrink-0 mt-0.5" />
-                  <span>
-                    <strong>Mẹo nhập nhanh:</strong> Chỉ cần điền Tên quán, Bang và Hotline là có thể lưu ngay bằng phím tắt <strong>Ctrl + Enter</strong>. Hệ thống tự động gán mã cá nhân <strong>{user?.salesPrefix || 'TR'}-####</strong> và đưa vào quy trình chăm sóc.
-                  </span>
+              {/* 3. State (Bang):* */}
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                  State (Bang) <span className="text-rose-500">*</span>
+                </label>
+                <div className="relative">
+                  <MapPin className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <select
+                    value={state}
+                    onChange={(e) => setState(e.target.value)}
+                    className="w-full pl-8 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500"
+                    required
+                  >
+                    {US_STATES.map((st) => (
+                      <option key={st.code} value={st.code}>
+                        {st.code} - {st.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* 4. Google Maps URL: */}
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                  Google Maps URL
+                </label>
+                <div className="relative">
+                  <Navigation className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="url"
+                    value={googleMapsUrl}
+                    onChange={(e) => setGoogleMapsUrl(e.target.value)}
+                    placeholder="https://maps.app.goo.gl/..."
+                    className="w-full pl-8 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500"
+                  />
                 </div>
               </div>
             </div>
 
-            {/* --------------------------------------------------------------- */}
-            {/* CỘT PHẢI (5 / 12 CỘT): PREVIEW CARD & QUY CHUẨN HỆ THỐNG          */}
-            {/* --------------------------------------------------------------- */}
-            <div className="md:col-span-5 space-y-4">
-              {/* 1. Card Xem trước thẻ nhà hàng (Live Preview) */}
-              <div className="p-4 rounded-2xl bg-[#FAF8F5] border border-slate-200/80 space-y-3">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
-                  Xem Trước Thẻ Nhà Hàng
-                </span>
-
-                <div className="p-4 rounded-xl bg-white border border-slate-200/80 shadow-2xs flex items-start gap-3">
-                  <div className="w-12 h-12 rounded-2xl bg-sky-50 border border-sky-200 text-sky-700 font-black text-sm flex items-center justify-center shrink-0">
-                    {state || 'US'}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="font-bold text-slate-900 text-xs truncate">
-                      {restaurantName.trim() || 'Tên Nhà Hàng Mới'}
-                    </div>
-                    <div className="text-[11px] text-slate-400 truncate mt-0.5">
-                      {city.trim() ? `${city.trim()}, ${state}` : `Bang ${state} (USA)`}
-                    </div>
-                    <div className="text-[11px] font-mono font-medium text-slate-600 truncate mt-0.5">
-                      {hotline.trim() || '(XXX) XXX-XXXX'}
-                    </div>
-                    <div className="flex items-center gap-1.5 mt-2 flex-wrap">
-                      <span className="px-2 py-0.5 rounded-[5px] bg-white text-emerald-600 border border-emerald-400 text-[10px] font-semibold">
-                        New
-                      </span>
-                      <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
-                        Mã: {user?.salesPrefix || 'TR'}-####
-                      </span>
-                      {ownerName.trim() && (
-                        <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-bold truncate max-w-[120px]">
-                          Chủ: {ownerName.trim()}
-                        </span>
-                      )}
-                    </div>
-                  </div>
+            {/* ==================== CỘT 2 ==================== */}
+            <div className="space-y-3.5">
+              {/* 5. Owner Name: */}
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                  Owner Name
+                </label>
+                <div className="relative">
+                  <User className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={ownerName}
+                    onChange={(e) => setOwnerName(e.target.value)}
+                    placeholder="Tên chủ quán (nếu có)"
+                    className="w-full pl-8 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500"
+                  />
                 </div>
               </div>
 
-              {/* 2. Card Quy chuẩn hệ thống (Quick Tips) */}
-              <div className="p-4 rounded-2xl bg-white border border-slate-200/80 space-y-3">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
-                  Quy Chuẩn Nhập Lead
-                </span>
-
-                <div className="space-y-2.5 text-xs text-slate-600">
-                  <div className="flex items-start gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                    <span>
-                      <strong>Chống trùng chéo &lt;20ms:</strong> Quét cả Hotline và SĐT di động chủ quán trên Firestore Index để tránh trùng khách giữa các Sales.
+              {/* 6. Owner Phone: */}
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-[11px] font-bold text-slate-700">Owner Phone</label>
+                  {isCheckingOwnerPhone && (
+                    <span className="text-[10px] text-sky-600 flex items-center gap-1">
+                      <Loader2 className="w-3 h-3 animate-spin" /> Đang kiểm tra...
                     </span>
-                  </div>
-
-                  <div className="flex items-start gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                    <span>
-                      <strong>Mã định danh cá nhân:</strong> Tự động gán mã tăng dần (VD: Lead {user?.salesPrefix || 'TR'}-1001) bằng Atomic Transaction.
+                  )}
+                  {!isCheckingOwnerPhone && ownerPhoneCheckStatus === 'available' && (
+                    <span className="text-[10px] text-emerald-600 font-semibold flex items-center gap-1">
+                      <CheckCircle2 className="w-3 h-3" /> Hợp lệ
                     </span>
-                  </div>
-
-                  <div className="flex items-start gap-2">
-                    <Zap className="w-4 h-4 text-sky-600 shrink-0 mt-0.5" />
-                    <span>
-                      <strong>Tốc độ cao:</strong> Phím <kbd className="px-1.5 py-0.5 bg-slate-100 rounded text-[10px] font-mono border">Tab</kbd> di chuyển liên tục, bấm <kbd className="px-1.5 py-0.5 bg-slate-100 rounded text-[10px] font-mono border">Ctrl + Enter</kbd> để lưu ngay.
+                  )}
+                  {!isCheckingOwnerPhone && ownerPhoneCheckStatus === 'duplicate' && (
+                    <span className="text-[10px] text-rose-600 font-bold flex items-center gap-1">
+                      <AlertCircle className="w-3 h-3" /> Đã trùng!
                     </span>
-                  </div>
+                  )}
+                </div>
+                <div className="relative">
+                  <Smartphone className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={ownerPhone}
+                    onChange={(e) => setOwnerPhone(formatUsPhoneNumber(e.target.value))}
+                    placeholder="(714) 555-0288"
+                    className={`w-full pl-8 pr-3 py-2 text-xs rounded-xl border transition-all focus:outline-none focus:ring-2 ${
+                      ownerPhoneCheckStatus === 'duplicate'
+                        ? 'bg-rose-50 border-rose-300 focus:ring-rose-500/30'
+                        : 'bg-slate-50 border-slate-200 focus:bg-white focus:ring-sky-500/30 focus:border-sky-500'
+                    }`}
+                  />
+                </div>
+                {duplicateOwnerWarningMsg && (
+                  <p className="text-[10px] text-rose-600 mt-1 font-medium">
+                    {duplicateOwnerWarningMsg}
+                  </p>
+                )}
+              </div>
 
-                  <div className="flex items-start gap-2">
-                    <ShieldCheck className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
-                    <span>
-                      <strong>Ràng buộc ngày hẹn:</strong> Chỉ cho phép chọn từ hôm nay trở đi (≥ Today) để bảo vệ tính chính xác của hàng đợi To-Do.
-                    </span>
-                  </div>
+              {/* 7. Email: */}
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">Email</label>
+                <div className="relative">
+                  <Mail className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="email"
+                    value={ownerEmail}
+                    onChange={(e) => setOwnerEmail(e.target.value)}
+                    placeholder="owner@restaurant.com"
+                    className="w-full pl-8 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500"
+                  />
+                </div>
+              </div>
+
+              {/* 8. Facebook URL: */}
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                  Facebook URL
+                </label>
+                <div className="relative">
+                  <Share2 className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="url"
+                    value={facebookUrl}
+                    onChange={(e) => setFacebookUrl(e.target.value)}
+                    placeholder="https://facebook.com/..."
+                    className="w-full pl-8 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500"
+                  />
                 </div>
               </div>
             </div>
-          </form>
-        </div>
 
-        {/* =================================================================== */}
-        {/* FOOTER ACTIONS MODAL                                                */}
-        {/* =================================================================== */}
-        <div className="p-4 px-6 bg-slate-50/80 border-t border-slate-200 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-4">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-200/60 transition-colors cursor-pointer"
-            >
-              Hủy Bỏ
-            </button>
+            {/* ==================== CỘT 3 ==================== */}
+            <div className="space-y-3.5">
+              {/* 9. Status:* */}
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                  Status <span className="text-rose-500">*</span>
+                </label>
+                <div className="relative">
+                  <Tag className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <select
+                    value={status}
+                    onChange={(e) => setStatus(e.target.value as LeadStatus)}
+                    className="w-full pl-8 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500 font-semibold"
+                  >
+                    {STATUS_OPTIONS.map((st) => (
+                      <option key={st} value={st}>
+                        {LEAD_STATUS_CONFIG[st]?.label || st}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
 
-            {/* Checkbox "Lưu & Tiếp tục thêm" */}
-            <label className="flex items-center gap-2 cursor-pointer select-none">
+              {/* 10. POS / System: */}
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                  POS / System
+                </label>
+                <div className="relative">
+                  <Monitor className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={posSystem}
+                    onChange={(e) => setPosSystem(e.target.value)}
+                    placeholder="Toast, Square, Clover... (Trống = Checking...)"
+                    className="w-full pl-8 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500"
+                  />
+                </div>
+              </div>
+
+              {/* 11. Review #: */}
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                  Review #
+                </label>
+                <div className="relative">
+                  <Star className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="number"
+                    min={0}
+                    value={reviewCount}
+                    onChange={(e) => setReviewCount(e.target.value)}
+                    placeholder="0"
+                    className="w-full pl-8 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500"
+                  />
+                </div>
+              </div>
+
+              {/* 12. Sale Note: */}
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                  Sale Note
+                </label>
+                <div className="relative">
+                  <FileText className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={saleNote}
+                    onChange={(e) => setSaleNote(e.target.value)}
+                    placeholder="Ghi chú nhanh ban đầu..."
+                    className="w-full pl-8 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Footer Actions */}
+          <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <label className="inline-flex items-center gap-2 text-xs text-slate-600 font-medium cursor-pointer select-none">
               <input
                 type="checkbox"
                 checked={keepOpen}
                 onChange={(e) => setKeepOpen(e.target.checked)}
-                className="w-4 h-4 rounded text-sky-600 focus:ring-sky-500 border-slate-300 cursor-pointer"
+                className="rounded border-slate-300 text-sky-600 focus:ring-sky-500"
               />
-              <span className="text-xs font-medium text-slate-700">
-                Lưu & Tiếp tục thêm quán khác
-              </span>
+              <span>Giữ khung này mở để nhập liên tiếp</span>
             </label>
-          </div>
 
-          <button
-            type="submit"
-            form="quick-add-lead-form"
-            disabled={isSubmitting || !!phoneDuplicateError || !!ownerPhoneDuplicateError}
-            className="px-6 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm shadow-sky-600/20 flex items-center gap-2 transition-all active:scale-[0.98] disabled:opacity-50 cursor-pointer"
-          >
-            {isSubmitting ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Đang Lưu...</span>
-              </>
-            ) : (
-              <>
-                <PlusCircle className="w-4 h-4" />
-                <span>Lưu Nhà Hàng</span>
-                <span className="text-[10px] font-normal opacity-80 border-l border-white/20 pl-1.5 hidden sm:inline">
-                  Ctrl + ↵
-                </span>
-              </>
-            )}
-          </button>
-        </div>
+            <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer"
+              >
+                Hủy
+              </button>
+              <button
+                type="submit"
+                disabled={isSubmitting || phoneCheckStatus === 'duplicate' || ownerPhoneCheckStatus === 'duplicate'}
+                className="inline-flex items-center gap-2 px-5 py-2 rounded-xl text-xs font-bold text-white bg-[#071E3D] hover:bg-[#0B2A52] disabled:opacity-50 transition-all shadow-sm cursor-pointer"
+              >
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Đang lưu...</span>
+                  </>
+                ) : (
+                  <>
+                    <PlusCircle className="w-3.5 h-3.5 text-sky-300" />
+                    <span>Lưu Lead Mới</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </form>
       </div>
     </div>
   );

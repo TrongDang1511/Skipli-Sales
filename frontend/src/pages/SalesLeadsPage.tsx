@@ -8,25 +8,17 @@
  */
 
 import React, { useState, useEffect, useRef } from 'react';
-import {
-  Calendar,
-  UserCheck,
-  CheckCircle2,
-} from 'lucide-react';
+import { Calendar, UserCheck } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { LeadDataTable } from '../components/lead/LeadDataTable';
 import { LeadPowerWorkspace } from '../components/lead/LeadPowerWorkspace';
 import { QuickAddLeadModal } from '../components/lead/QuickAddLeadModal';
 import { ExcelImportModal } from '../components/lead/ExcelImportModal';
 import { PageHeader } from '../components/layout/AppShell';
-import { KpiMetricCard } from '../components/common/KpiMetricCard';
-import { leadApi } from '../services/lead.api';
 import { Lead } from '../types/lead.types';
-import { getLocalDateString } from '@/lib/utils';
 
 export const SalesLeadsPage: React.FC = () => {
   const { user } = useAuth();
-  const today = getLocalDateString();
 
   // Định dạng ngày hôm nay theo tiếng Việt chuẩn (VD: "Thứ Hai, 23/11/2026")
   const rawFormatted = new Intl.DateTimeFormat('vi-VN', {
@@ -96,65 +88,6 @@ export const SalesLeadsPage: React.FC = () => {
     };
   }, []);
 
-  // Thống kê nhanh 4 thẻ KPI dựa trên dữ liệu thật
-  const [stats, setStats] = useState({
-    total: 0,
-    newLeads: 0,
-    wonLeads: 0,
-    followUpDue: 0,
-    followUpToday: 0,
-    followUpOverdue: 0,
-    conversionRate: '0.0%',
-  });
-
-  const loadStats = async () => {
-    try {
-      const res = await leadApi.getLeads({ page: 1, limit: 100 });
-      const items = res.items || [];
-      const total = res.total || 0;
-      const newCount = items.filter((l) => l.status === 'NEW').length;
-      const wonCount = items.filter((l) => l.status === 'WON').length;
-
-      // 1. Khách cần gọi HÔM NAY (chưa kết thúc deal)
-      const todayLeads = items.filter(
-        (l) =>
-          l.nextCallDate &&
-          l.nextCallDate.slice(0, 10) === today &&
-          l.status !== 'WON' &&
-          l.status !== 'LOST'
-      ).length;
-
-      // 2. Khách QUÁ HẠN chưa gọi (chưa kết thúc deal)
-      const overdueLeads = items.filter(
-        (l) =>
-          l.nextCallDate &&
-          l.nextCallDate.slice(0, 10) < today &&
-          l.status !== 'WON' &&
-          l.status !== 'LOST'
-      ).length;
-
-      // 3. Tổng số khách cần xử lý bám đuổi (Hôm nay + Quá hạn)
-      const followUpCount = todayLeads + overdueLeads;
-      const convRate = total > 0 ? ((wonCount / total) * 100).toFixed(1) + '%' : '0.0%';
-
-      setStats({
-        total,
-        newLeads: newCount,
-        wonLeads: wonCount,
-        followUpDue: followUpCount,
-        followUpToday: todayLeads,
-        followUpOverdue: overdueLeads,
-        conversionRate: convRate,
-      });
-    } catch {
-      // Giữ im lặng cho stat cards nếu lỗi
-    }
-  };
-
-  useEffect(() => {
-    loadStats();
-  }, [refreshTrigger]);
-
   return (
     <div className="flex-1 flex flex-col min-w-0">
       <PageHeader
@@ -175,49 +108,8 @@ export const SalesLeadsPage: React.FC = () => {
         }
       />
 
-      {/* MAIN CONTENT */}
-      <main className="p-6 sm:p-8 space-y-6">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <KpiMetricCard
-            tone="navy"
-            label="CONVERSION RATE"
-            value={stats.conversionRate}
-            subtext={
-              <span className="text-emerald-300 font-semibold inline-flex items-center gap-1">
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                {stats.wonLeads} hợp đồng đã ký
-              </span>
-            }
-          />
-
-          <KpiMetricCard
-            tone="sky"
-            label="TOTAL LEADS"
-            value={stats.total.toLocaleString()}
-            subtext={`Toàn bộ quán mang tiền tố [${user?.salesPrefix || '--'}]`}
-          />
-
-          <KpiMetricCard
-            tone="slate"
-            label="NEW LEADS"
-            value={stats.newLeads}
-            subtext="Chưa thực hiện cuộc gọi đầu"
-          />
-
-          <KpiMetricCard
-            tone={stats.followUpOverdue > 0 ? 'rose' : 'amber'}
-            label="FOLLOW-UP DUE"
-            value={stats.followUpDue}
-            subtext={
-              stats.followUpDue === 0
-                ? 'Đã hoàn thành gọi hôm nay'
-                : `${stats.followUpToday} hôm nay${
-                    stats.followUpOverdue > 0 ? ` • ${stats.followUpOverdue} quá hạn` : ''
-                  }`
-            }
-          />
-        </div>
-
+      {/* MAIN CONTENT: TẬP TRUNG 100% CHO BẢNG EXCEL SHEET */}
+      <main className="p-4 sm:p-5 space-y-4">
         {/* SPLIT VIEW POWER CALLING: BẢNG TRÁI + WORKSPACE PHẢI */}
         <div
           ref={splitContainerRef}
@@ -235,7 +127,6 @@ export const SalesLeadsPage: React.FC = () => {
               onOpenAddModal={() => setIsAddLeadModalOpen(true)}
               onOpenImportModal={() => setIsImportModalOpen(true)}
               refreshTrigger={refreshTrigger}
-              onLeadUpdated={loadStats}
               selectedLeadId={selectedLead?.id || null}
               onSelectLead={(lead) => setSelectedLead(lead)}
               onLeadsLoaded={(items) => setVisibleLeads(items)}

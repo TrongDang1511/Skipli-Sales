@@ -15,9 +15,7 @@ import { LeadPowerWorkspace } from '../components/lead/LeadPowerWorkspace';
 import { QuickAddLeadModal } from '../components/lead/QuickAddLeadModal';
 import { ExcelImportModal } from '../components/lead/ExcelImportModal';
 import { PageHeader } from '../components/layout/AppShell';
-import { KpiMetricCard } from '../components/common/KpiMetricCard';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
-import { leadApi } from '../services/lead.api';
 import { Lead } from '../types/lead.types';
 
 export const AdminLeadsPage: React.FC = () => {
@@ -31,20 +29,11 @@ export const AdminLeadsPage: React.FC = () => {
   const [activeKpiFilter, setActiveKpiFilter] = useState<string | undefined>(
     () => searchParams.get('assignedTo')?.trim() || undefined
   );
-  const [kpiClickTick, setKpiClickTick] = useState(0);
 
   useEffect(() => {
     const urlAssigned = searchParams.get('assignedTo')?.trim() || undefined;
     setActiveKpiFilter(urlAssigned);
   }, [searchParams]);
-
-  // 4 Thẻ KPI Cấp Quản Trị
-  const [kpis, setKpis] = useState({
-    totalLeads: 0,
-    unassignedLeads: 0,
-    activePipeline: 0,
-    totalWonValue: 0,
-  });
 
   // Định dạng ngày hôm nay theo tiếng Việt chuẩn (VD: "Thứ Hai, 23/11/2026")
   const rawFormatted = new Intl.DateTimeFormat('vi-VN', {
@@ -54,36 +43,6 @@ export const AdminLeadsPage: React.FC = () => {
     year: 'numeric',
   }).format(new Date());
   const displayDate = rawFormatted.charAt(0).toUpperCase() + rawFormatted.slice(1);
-
-  // Tải số liệu KPI toàn công ty
-  const loadKpis = async () => {
-    try {
-      const res = await leadApi.getLeads({ page: 1, limit: 100 });
-      const items = res.items || [];
-      const total = res.total || 0;
-
-      const unassigned = items.filter(
-        (l) => !l.assignedTo || l.assignedTo.trim() === '' || l.assignedTo === 'UNASSIGNED'
-      ).length;
-      const active = items.filter((l) => l.status !== 'WON' && l.status !== 'LOST').length;
-      const wonValue = items
-        .filter((l) => l.status === 'WON')
-        .reduce((sum, l) => sum + (Number(l.dealValue) || 0), 0);
-
-      setKpis({
-        totalLeads: total,
-        unassignedLeads: unassigned,
-        activePipeline: active,
-        totalWonValue: wonValue,
-      });
-    } catch (err) {
-      console.error('Lỗi tải dữ liệu KPI toàn công ty:', err);
-    }
-  };
-
-  useEffect(() => {
-    loadKpis();
-  }, [refreshTrigger]);
 
   return (
     <>
@@ -98,67 +57,13 @@ export const AdminLeadsPage: React.FC = () => {
         }
       />
 
-      {/* MAIN CONTENT */}
-      <main className="p-6 sm:p-8 space-y-6 flex-1 min-w-0">
-        {/* 4 THẺ KPI TOÀN CÔNG TY (Total Won Revenue làm Anchor Deep Navy) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <KpiMetricCard
-            tone="navy"
-            label="TOTAL WON REVENUE"
-            value={`$${kpis.totalWonValue.toLocaleString()}`}
-            subtext="Doanh thu chốt hợp đồng"
-          />
-
-          <KpiMetricCard
-            tone="sky"
-            active={activeKpiFilter === undefined && !searchParams.get('status')}
-            onClick={() => {
-              setActiveKpiFilter(undefined);
-              setKpiClickTick((t) => t + 1);
-            }}
-            title="Nhấp để xem toàn bộ danh sách"
-            label="TOTAL LEADS"
-            value={kpis.totalLeads}
-            subtext="Toàn bộ nhà hàng trên sàn"
-          />
-
-          <KpiMetricCard
-            tone="amber"
-            active={activeKpiFilter === 'UNASSIGNED'}
-            onClick={() => {
-              setActiveKpiFilter(activeKpiFilter === 'UNASSIGNED' ? undefined : 'UNASSIGNED');
-              setKpiClickTick((t) => t + 1);
-            }}
-            title="Nhấp để lọc danh sách các quán chưa có người phụ trách"
-            label="UNASSIGNED"
-            value={kpis.unassignedLeads}
-            subtext={
-              <span className="text-amber-700/90">
-                {activeKpiFilter === 'UNASSIGNED'
-                  ? '✓ Đang lọc quán chưa giao'
-                  : 'Nhấp để lọc phân công'}
-              </span>
-            }
-          />
-
-          <KpiMetricCard
-            tone="slate"
-            label="ACTIVE PIPELINE"
-            value={kpis.activePipeline}
-            subtext="Đang được Sales bám đuổi"
-          />
-        </div>
-
-        {/* =================================================================== */}
-        {/* BẢNG DỮ LIỆU ADMIN DATA TABLE TRÀN ĐẦY MÀN HÌNH                    */}
-        {/* =================================================================== */}
+      {/* MAIN CONTENT: BẢNG EXCEL SHEET TOÀN MÀN HÌNH */}
+      <main className="p-4 sm:p-5 space-y-4 flex-1 min-w-0">
         <AdminLeadDataTable
           onOpenAddModal={() => setIsAddLeadModalOpen(true)}
           onOpenImportModal={() => setIsImportModalOpen(true)}
           refreshTrigger={refreshTrigger}
-          onLeadUpdated={loadKpis}
           externalSalesFilter={activeKpiFilter}
-          externalFilterTrigger={kpiClickTick}
           onClearExternalFilter={() => setActiveKpiFilter(undefined)}
           selectedLeadId={selectedLead?.id || null}
           onSelectLead={(lead) => setSelectedLead(lead)}
@@ -184,7 +89,6 @@ export const AdminLeadsPage: React.FC = () => {
                 onLeadSynced={(updatedLead) => {
                   setSelectedLead(updatedLead);
                   setRefreshTrigger((prev) => prev + 1);
-                  loadKpis();
                 }}
               />
             )}
@@ -197,7 +101,6 @@ export const AdminLeadsPage: React.FC = () => {
           onClose={() => setIsAddLeadModalOpen(false)}
           onLeadCreated={() => {
             setRefreshTrigger((prev) => prev + 1);
-            loadKpis();
           }}
         />
 
@@ -207,7 +110,6 @@ export const AdminLeadsPage: React.FC = () => {
           onClose={() => setIsImportModalOpen(false)}
           onImported={() => {
             setRefreshTrigger((prev) => prev + 1);
-            loadKpis();
           }}
         />
       </main>
