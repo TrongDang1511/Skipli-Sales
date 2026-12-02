@@ -9,6 +9,9 @@ import leadRoutes from './routes/lead.routes';
 
 const app: Application = express();
 
+// Tin tưởng 1 lớp Reverse Proxy (Render/Railway/Nginx/Cloudflare) để rate-limit đọc đúng IP thật của client
+app.set('trust proxy', 1);
+
 // Middlewares
 app.use(cors({
   origin: env.corsAllowedOrigins,

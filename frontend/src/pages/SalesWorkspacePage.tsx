@@ -101,10 +101,6 @@ export const SalesWorkspacePage: React.FC = () => {
     loadDashboard();
   }, [loadDashboard]);
 
-  const callProgressPercent = data
-    ? Math.min(100, Math.round((data.kpis.todayCallsCount / data.kpis.dailyCallTarget) * 100))
-    : 0;
-
   return (
     <div className="flex-1 flex flex-col min-w-0">
       <PageHeader
@@ -115,7 +111,7 @@ export const SalesWorkspacePage: React.FC = () => {
           <>
             <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#071E3D]/5 border border-[#071E3D]/15 text-xs text-[#071E3D] font-mono font-bold">
               <UserCheck className="w-3.5 h-3.5 text-sky-600" />
-              <span>Prefix: {user?.salesPrefix || 'SR'}</span>
+              <span>Prefix: {user?.salesPrefix || '--'}</span>
             </div>
 
             <PeriodFilterBar
@@ -142,23 +138,8 @@ export const SalesWorkspacePage: React.FC = () => {
               <KpiMetricCard
                 tone="navy"
                 label="CUỘC GỌI HÔM NAY"
-                value={
-                  <>
-                    <span>{data.kpis.todayCallsCount}</span>
-                    <span className="text-sm font-bold text-sky-300/80 ml-1">
-                      / {data.kpis.dailyCallTarget}
-                    </span>
-                  </>
-                }
-                subtext={`Đạt ${callProgressPercent}% chỉ tiêu ngày`}
-                footerSlot={
-                  <div className="h-1.5 w-full rounded-full bg-white/15 overflow-hidden mt-1">
-                    <div
-                      className="h-full rounded-full bg-sky-400 transition-all"
-                      style={{ width: `${callProgressPercent}%` }}
-                    />
-                  </div>
-                }
+                value={data.kpis.todayCallsCount}
+                subtext="Cuộc gọi đã thực hiện trong ngày"
               />
 
               <KpiMetricCard
@@ -242,11 +223,11 @@ export const SalesWorkspacePage: React.FC = () => {
               <Card className="lg:col-span-5 rounded-2xl border-slate-200/90 shadow-xs bg-white">
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm font-black text-slate-900">
-                    Lead Đang Giữ & Chỉ Tiêu Ngày
+                    Phân Bổ Lead Đang Giữ
                   </CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-4">
-                  <ChartContainer config={statusChartConfig} className="h-[190px] w-full">
+                <CardContent>
+                  <ChartContainer config={statusChartConfig} className="h-[250px] w-full">
                     <BarChart
                       data={data.statusBreakdown}
                       layout="vertical"
@@ -277,22 +258,6 @@ export const SalesWorkspacePage: React.FC = () => {
                       </Bar>
                     </BarChart>
                   </ChartContainer>
-
-                  {/* Thanh tiến độ chỉ tiêu cuộc gọi trong ngày */}
-                  <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1.5">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-bold text-slate-700">Chỉ tiêu gọi hôm nay</span>
-                      <span className="font-mono font-bold text-sky-700">
-                        {data.kpis.todayCallsCount} / {data.kpis.dailyCallTarget} cuộc ({callProgressPercent}%)
-                      </span>
-                    </div>
-                    <div className="h-2 w-full rounded-full bg-slate-200 overflow-hidden">
-                      <div
-                        className="h-full rounded-full bg-sky-600 transition-all"
-                        style={{ width: `${callProgressPercent}%` }}
-                      />
-                    </div>
-                  </div>
                 </CardContent>
               </Card>
             </div>

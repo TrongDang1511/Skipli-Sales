@@ -9,14 +9,23 @@ let isFirebaseInitialized = false;
 try {
   let serviceAccount: admin.ServiceAccount | null = null;
 
-  // Đường dẫn tới serviceAccountKey.json
-  const keyPath = path.resolve(__dirname, '../../', env.firebaseServiceAccountPath);
-
-  if (fs.existsSync(keyPath)) {
-    serviceAccount = JSON.parse(fs.readFileSync(keyPath, 'utf8'));
-    console.log(`[Firebase] Tìm thấy file chứng thực tại: ${keyPath}`);
+  if (env.firebaseServiceAccountJson) {
+    const parsed = JSON.parse(env.firebaseServiceAccountJson) as Record<string, any>;
+    if (typeof parsed.private_key === 'string') {
+      parsed.private_key = parsed.private_key.replace(/\\n/g, '\n');
+    }
+    serviceAccount = parsed as admin.ServiceAccount;
+    console.log('[Firebase] Đã đọc chứng thực từ biến môi trường FIREBASE_SERVICE_ACCOUNT_JSON.');
   } else {
-    console.warn(`[Firebase Warning] Không tìm thấy file serviceAccountKey.json tại ${keyPath}`);
+    // Fallback đọc file serviceAccountKey.json khi chạy local
+    const keyPath = path.resolve(__dirname, '../../', env.firebaseServiceAccountPath);
+
+    if (fs.existsSync(keyPath)) {
+      serviceAccount = JSON.parse(fs.readFileSync(keyPath, 'utf8'));
+      console.log(`[Firebase] Tìm thấy file chứng thực tại: ${keyPath}`);
+    } else {
+      console.warn(`[Firebase Warning] Không tìm thấy file serviceAccountKey.json tại ${keyPath}`);
+    }
   }
 
   if (serviceAccount) {

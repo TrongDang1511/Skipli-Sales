@@ -13,7 +13,7 @@ import {
   Eye,
   AtSign,
 } from 'lucide-react';
-import { UserProfile } from '../../services/auth.api';
+import { authApi, UserProfile } from '../../services/auth.api';
 import { useToast } from '../../contexts/ToastContext';
 
 interface UserDetailModalProps {
@@ -58,25 +58,32 @@ export const UserDetailModal: React.FC<UserDetailModalProps> = ({
     setIsSubmitting(true);
 
     try {
-      // Nếu trạng thái thay đổi, gọi API toggle-status hiện có
-      if (isActive !== user.isActive && !isSelf) {
-        await onToggleStatus(user.id, user.isActive, user.fullName);
+      const cleanName = fullName.trim();
+      const cleanPrefix = salesPrefix.toUpperCase().trim();
+
+      let latestUser: UserProfile = user;
+      if (cleanName !== user.fullName || cleanPrefix !== user.salesPrefix) {
+        const res = await authApi.updateUser(user.id, {
+          fullName: cleanName,
+          salesPrefix: cleanPrefix,
+        });
+        if (res.data?.user) {
+          latestUser = res.data.user;
+        }
       }
 
-      // Cập nhật state nhân sự
-      const updatedUser: UserProfile = {
-        ...user,
-        fullName: fullName.trim(),
-        salesPrefix: salesPrefix.toUpperCase().trim(),
-        isActive,
-        updatedAt: new Date().toISOString(),
-      };
+      // Nếu trạng thái thay đổi, gọi API toggle-status hiện có
+      if (isActive !== user.isActive && !isSelf) {
+        await onToggleStatus(user.id, user.isActive, latestUser.fullName);
+        latestUser = { ...latestUser, isActive };
+      }
 
-      onUserUpdated(updatedUser);
-      toast.success(`Đã cập nhật thông tin nhân viên ${updatedUser.fullName} thành công!`);
+      onUserUpdated(latestUser);
+      toast.success(`Đã cập nhật thông tin nhân viên ${latestUser.fullName} thành công!`);
       setMode('view');
     } catch (err: any) {
-      toast.error(err.message || 'Cập nhật nhân viên thất bại!');
+      const msg = err.response?.data?.message || err.message || 'Cập nhật nhân viên thất bại!';
+      toast.error(msg);
     } finally {
       setIsSubmitting(false);
     }

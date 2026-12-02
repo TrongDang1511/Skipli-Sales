@@ -204,12 +204,13 @@ export const LeadPowerWorkspace: React.FC<LeadPowerWorkspaceProps> = ({
               {lead.restaurantName}
             </h3>
 
-            <p className="text-[11px] text-slate-500 flex items-center gap-1">
+            <p className="text-[11px] text-slate-500 flex items-center gap-1 flex-wrap">
               <MapPin className="w-3 h-3 text-slate-400 shrink-0" />
               <span className="truncate">
                 Bang {lead.state}
-                {lead.city ? ` • ${lead.city}` : ''}
                 {lead.ownerName ? ` • Chủ quán: ${lead.ownerName}` : ''}
+                {lead.posSystem ? ` • POS: ${lead.posSystem}` : ''}
+                {typeof lead.reviewCount === 'number' ? ` • ${lead.reviewCount} reviews` : ''}
               </span>
             </p>
           </div>

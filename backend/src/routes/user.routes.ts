@@ -25,6 +25,9 @@ router.get('/', (req, res) => userController.getAll(req, res));
 // 3. Khóa hoặc Mở khóa tài khoản nhân viên
 router.patch('/:id/toggle-status', (req, res) => userController.toggleStatus(req, res));
 
+// 3.1 Cập nhật thông tin hồ sơ nhân viên (họ tên, tiền tố)
+router.patch('/:id', (req, res) => userController.update(req, res));
+
 // 4. Xóa tài khoản nhân viên
 router.delete('/:id', (req, res) => userController.delete(req, res));
 

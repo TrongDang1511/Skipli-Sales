@@ -2,53 +2,56 @@
  * ==============================================================================
  * DỰ ÁN: SKIPLI SALES INTERNAL CRM
  * FILE: frontend/src/components/lead/LeadSheetTabs.tsx
- * PHÂN LOẠI: UI COMPONENT (THANH CHUYỂN SHEET KIỂU GOOGLE SHEET)
- * VAI TRÒ: Hiển thị 3 Sheet (New, Follow-Up, Closed) kèm badge đếm số lượng realtime
+ * PHÂN LOẠI: UI COMPONENT (THANH LỌC 7 TRẠNG THÁI KIỂU GIẤY NOTE)
  * ==============================================================================
  */
 
 import React from 'react';
-import { LEAD_SHEETS_CONFIG, LeadSheetCounts, LeadSheetKey } from '../../types/lead.types';
+import {
+  LEAD_STATUS_FILTER_TABS,
+  LeadStatusCounts,
+  LeadStatusFilterKey,
+} from '../../types/lead.types';
 
 interface LeadSheetTabsProps {
-  activeSheet: LeadSheetKey;
-  counts: LeadSheetCounts;
-  onChangeSheet: (sheet: LeadSheetKey) => void;
+  activeStatus: LeadStatusFilterKey;
+  counts: LeadStatusCounts;
+  onChangeStatus: (status: LeadStatusFilterKey) => void;
 }
 
 export const LeadSheetTabs: React.FC<LeadSheetTabsProps> = ({
-  activeSheet,
+  activeStatus,
   counts,
-  onChangeSheet,
+  onChangeStatus,
 }) => {
   return (
     <div
       role="tablist"
-      aria-label="Phân loại Sheet Leads"
-      className="flex items-center gap-1.5 border-b border-slate-200/80 px-4 pt-3 bg-[#FAF8F5]/70 rounded-t-3xl overflow-x-auto"
+      aria-label="Bộ lọc 7 trạng thái Leads"
+      className="flex items-end gap-1.5 border-b border-slate-200/90 px-3 pt-2.5 bg-slate-100/70 rounded-t-2xl overflow-x-auto"
     >
-      {LEAD_SHEETS_CONFIG.map((sheet) => {
-        const isActive = activeSheet === sheet.key;
-        const count = counts[sheet.key] ?? 0;
+      {LEAD_STATUS_FILTER_TABS.map((tab) => {
+        const isActive = activeStatus === tab.key;
+        const count = counts[tab.key] ?? 0;
 
         return (
           <button
-            key={sheet.key}
+            key={tab.key}
             type="button"
             role="tab"
             aria-selected={isActive}
-            onClick={() => onChangeSheet(sheet.key)}
-            className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs font-bold rounded-t-xl border border-b-0 transition-all whitespace-nowrap cursor-pointer ${
+            onClick={() => onChangeStatus(tab.key)}
+            className={`inline-flex items-center gap-1.5 px-3 py-2 text-[11px] font-bold rounded-t-xl border border-b-0 transition-all whitespace-nowrap cursor-pointer ${
               isActive
-                ? 'bg-white text-slate-900 border-slate-200/90 shadow-2xs -mb-px pb-[11px]'
-                : 'bg-transparent text-slate-500 border-transparent hover:text-slate-800 hover:bg-white/60'
+                ? 'bg-white text-[#071E3D] border-slate-300/90 shadow-sm -mb-px pb-[9px] relative z-10'
+                : `${tab.noteBgClass} opacity-85 hover:opacity-100 mb-0.5 shadow-2xs`
             }`}
           >
-            <span className={`w-2 h-2 rounded-full ${sheet.dotClass}`} />
-            <span>{sheet.label}</span>
+            <span className={`w-2 h-2 rounded-full shrink-0 ${tab.dotClass}`} />
+            <span>{tab.label}</span>
             <span
-              className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
-                isActive ? sheet.activeBadgeClass : 'bg-slate-200/70 text-slate-600'
+              className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold tabular-nums ${
+                isActive ? tab.activeBadgeClass : 'bg-white/75 text-slate-700'
               }`}
             >
               {count}

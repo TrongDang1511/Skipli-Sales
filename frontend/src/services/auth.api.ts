@@ -97,6 +97,15 @@ export const authApi = {
     return res.data;
   },
 
+  // 8.1 Cập nhật thông tin hồ sơ nhân viên (PATCH /api/users/:id)
+  updateUser: async (
+    userId: string,
+    data: { fullName?: string; salesPrefix?: string }
+  ) => {
+    const res = await api.patch(`/users/${userId}`, data);
+    return res.data;
+  },
+
   // 9. Xóa tài khoản nhân viên (DELETE /api/users/:id)
   deleteUser: async (userId: string) => {
     const res = await api.delete(`/users/${userId}`);

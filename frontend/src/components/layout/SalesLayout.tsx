@@ -64,8 +64,8 @@ export const SalesLayout: React.FC = () => {
       homePath="/workspace"
       navGroups={navGroups}
       userDisplayName={user?.fullName || 'Chuyên Viên Sales'}
-      userAvatarText={user?.salesPrefix || 'TR'}
-      userRoleSubtitle={`Mã: ${user?.salesPrefix || 'TR'}`}
+      userAvatarText={user?.salesPrefix || '--'}
+      userRoleSubtitle={`Mã: ${user?.salesPrefix || '--'}`}
       avatarTone="sky"
       onLogout={logout}
     />

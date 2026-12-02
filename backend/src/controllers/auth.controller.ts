@@ -23,22 +23,21 @@ const authService = new AuthService();
 const REFRESH_COOKIE_NAME = 'skipli_refresh_token';
 
 /**
- * Cấu hình Cookie an toàn thích ứng động theo môi trường (Dev vs Production)
+ * Cấu hình Cookie an toàn thích ứng động theo môi trường (Local vs Same-Site vs Cross-Site HTTPS)
+ * Lưu ý: SameSite='none' bắt buộc phải đi kèm secure=true theo chuẩn trình duyệt
  */
-function getRefreshTokenCookieOptions() {
+function getClearCookieOptions() {
   return {
     httpOnly: true, // Chống đánh cắp qua JavaScript XSS
-    secure: env.isProduction, // Chỉ truyền qua HTTPS khi deploy Production
-    sameSite: (env.isProduction ? 'strict' : 'lax') as 'strict' | 'lax', // Chống CSRF
-    maxAge: 7 * 24 * 60 * 60 * 1000, // 7 ngày
+    secure: env.cookieSecure, // Bắt buộc HTTPS khi production hoặc sameSite='none'
+    sameSite: env.cookieSameSite,
   };
 }
 
-function getClearCookieOptions() {
+function getRefreshTokenCookieOptions() {
   return {
-    httpOnly: true,
-    secure: env.isProduction,
-    sameSite: (env.isProduction ? 'strict' : 'lax') as 'strict' | 'lax',
+    ...getClearCookieOptions(),
+    maxAge: 7 * 24 * 60 * 60 * 1000, // 7 ngày
   };
 }
 
