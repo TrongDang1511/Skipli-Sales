@@ -51,6 +51,8 @@ export const CreateLeadRequestSchema = z.object({
   reviewCount: z.coerce.number().int().min(0, 'Review # không được âm!').optional().default(0),
   saleNote: z.string().optional().default(''),
   aiEvaluation: z.string().optional().default(''),
+  // Nguồn tạo Lead: mặc định 'IN' cho thao tác nhập tay/Excel; luồng AI truyền 'AI'
+  source: z.enum(['IN', 'AI']).optional().default('IN'),
 });
 
 export type CreateLeadRequestDto = z.infer<typeof CreateLeadRequestSchema>;

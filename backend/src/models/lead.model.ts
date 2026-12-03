@@ -17,9 +17,12 @@ export type LeadStatus =
   | 'WON'              // Đã chốt hợp đồng thành công 🏆 (Ghi nhận doanh số dealValue)
   | 'LOST';            // Thất bại / Deal hỏng (Lưu lại lý do lostReason)
 
+export type LeadSource = 'IN' | 'AI';
+
 export interface Lead {
   id: string;                      // Document UID ngẫu nhiên trong Firestore
-  leadCustomId: string;            // Mã định danh hiển thị thân thiện (VD: "TR-1001", "LD-1001")
+  leadCustomId: string;            // Mã định danh hiển thị theo nguồn (VD: "IN-1001", "AI-1001")
+  source?: LeadSource;             // Nguồn tạo Lead: 'IN' (nhập tay/Excel) | 'AI' (AI quét)
   restaurantName: string;          // Tên thương mại của nhà hàng, quán ăn (Bắt buộc)
   address?: string;                // Địa chỉ số nhà, tên đường của quán ăn (Tùy chọn)
   state: string;                   // Mã 2 ký tự bang tại Mỹ viết hoa (VD: "VA", "CA", "TX") (Bắt buộc)
@@ -35,7 +38,6 @@ export interface Lead {
   reviewCount?: number;            // Số lượng đánh giá trên Google (Mặc định: 0)
   status: LeadStatus;              // Trạng thái hiện tại trong   bán hàng (7 trạng thái)
   assignedTo: string;              // UID của tài khoản Sales phụ trách lead này
-  assignedPrefix: string;          // Tiền tố mã của Sales phụ trách (VD: "TR", "TC", "SH")
   assignedName: string;            // Họ và tên hiển thị của Sales phụ trách (VD: "Trọng", "Tuấn")
   latestNote?: string;             // Nội dung tóm tắt của cuộc gọi gần nhất
   callCount: number;               // Tổng số lần Sales đã gọi điện tiếp cận (Khởi tạo = 0)

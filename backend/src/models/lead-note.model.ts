@@ -20,7 +20,7 @@ export interface LeadNote {
   leadId: string;               // ID của Lead cha (Single-Field Index)
   authorId: string;             // UID người ghi chú
   authorName: string;           // Tên hiển thị người ghi chú (VD: "Đặng Tấn Tọng")
-  authorPrefix: string;         // Tiền tố nhân viên (VD: "TR", "SH")
+  authorPrefix?: string;        // (Legacy) Tiền tố nhân viên cũ — giữ optional để đọc note lịch sử
   callResult: CallResultType;   // Kết quả cuộc gọi / loại ghi chú
   content: string;              // Nội dung trao đổi chi tiết
   nextCallDate?: string | null; // Ngày hẹn gọi lại gắn với lần gọi này (nếu có)

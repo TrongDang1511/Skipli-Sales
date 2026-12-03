@@ -140,17 +140,18 @@ export class LeadService {
       }
     }
 
-    // 3. Sinh mã định danh theo tiền tố của người tạo (kể cả khi hệ thống có nhiều Admin)
+    // 3. Sinh mã định danh theo nguồn tạo: IN-xxxx (nhập tay) hoặc AI-xxxx (AI quét)
     // Nếu Admin tạo -> mặc định chưa phân công để Admin tự bàn giao sau
     const isAdminCreator = currentUser.role === 'ADMIN';
-    const prefix = currentUser.salesPrefix || 'LD';
-    const sequence = await this.leadRepo.getNextLeadSequence(prefix);
-    const leadCustomId = `${prefix}-${sequence}`;
+    const leadSource: 'IN' | 'AI' = dto.source === 'AI' ? 'AI' : 'IN';
+    const sequence = await this.leadRepo.getNextLeadSequence(leadSource);
+    const leadCustomId = `${leadSource}-${sequence}`;
     const now = new Date().toISOString();
 
     const newLead: Lead = {
       id: 'lead_' + crypto.randomUUID(),
       leadCustomId,
+      source: leadSource,
       restaurantName: dto.restaurantName,
       address: dto.address || '',
       state: dto.state,
@@ -166,7 +167,6 @@ export class LeadService {
       reviewCount: dto.reviewCount ?? 0,
       status: dto.status || 'NEW',
       assignedTo: isAdminCreator ? '' : currentUser.id,
-      assignedPrefix: isAdminCreator ? '' : prefix,
       assignedName: isAdminCreator ? 'Chưa phân công' : currentUser.fullName,
       latestNote: dto.saleNote || '',
       callCount: 0,
@@ -189,7 +189,6 @@ export class LeadService {
         leadId: savedLead.id,
         authorId: currentUser.id,
         authorName: currentUser.fullName,
-        authorPrefix: prefix,
         callResult: 'NOTE_ONLY',
         content: initialNoteContent,
         nextCallDate: savedLead.nextCallDate || null,
@@ -307,14 +306,15 @@ export class LeadService {
       };
     }
 
-    // 3. Xin dải số thứ tự theo tiền tố người tạo
-    const creatorPrefix = currentUser.salesPrefix || 'LD';
-    let nextSeq = await this.leadRepo.reserveLeadSequenceBlock(creatorPrefix, validItems.length);
+    // 3. Xin dải số thứ tự nguyên tử theo nguồn (mặc định IN cho Import Excel)
+    const batchSource: 'IN' | 'AI' = validItems[0]?.dto.source === 'AI' ? 'AI' : 'IN';
+    let nextSeq = await this.leadRepo.reserveLeadSequenceBlock(batchSource, validItems.length);
     const now = new Date().toISOString();
 
     const leadsToCreate: Lead[] = validItems.map((entry) => ({
       id: 'lead_' + crypto.randomUUID(),
-      leadCustomId: `${creatorPrefix}-${nextSeq++}`,
+      leadCustomId: `${batchSource}-${nextSeq++}`,
+      source: batchSource,
       restaurantName: entry.dto.restaurantName,
       address: entry.dto.address || '',
       state: entry.dto.state,
@@ -331,7 +331,6 @@ export class LeadService {
       status: entry.dto.status || 'NEW',
       // Sales import -> tự gán cho chính Sales; Admin import -> mặc định Chưa phân công
       assignedTo: isAdmin ? '' : currentUser.id,
-      assignedPrefix: isAdmin ? '' : creatorPrefix,
       assignedName: isAdmin ? 'Chưa phân công' : currentUser.fullName,
       latestNote: entry.dto.saleNote || '',
       callCount: 0,
@@ -354,7 +353,6 @@ export class LeadService {
         leadId: lead.id,
         authorId: currentUser.id,
         authorName: currentUser.fullName,
-        authorPrefix: creatorPrefix,
         callResult: 'NOTE_ONLY',
         content: (lead.latestNote || '').trim(),
         nextCallDate: lead.nextCallDate || null,
@@ -555,7 +553,6 @@ export class LeadService {
     if (targetSalesId === 'UNASSIGNED') {
       return {
         assignedTo: '',
-        assignedPrefix: '',
         assignedName: 'Chưa phân công',
         updatedAt: now,
       };
@@ -568,7 +565,6 @@ export class LeadService {
 
     return {
       assignedTo: targetUser.id,
-      assignedPrefix: targetUser.salesPrefix || 'SR',
       assignedName: targetUser.fullName,
       updatedAt: now,
     };
@@ -746,12 +742,10 @@ export class LeadService {
         const sActive = allLeads.filter(
           (l) => l.assignedTo === s.id && (l.status === 'NEW' || followUpSet.has(l.status))
         ).length;
-        const prefix = s.salesPrefix || 'SR';
         return {
           salesId: s.id,
-          salesPrefix: prefix,
           fullName: s.fullName,
-          displayLabel: `[${prefix}] ${s.fullName}`,
+          displayLabel: s.fullName,
           calls,
           wonCount: sWon.length,
           wonRevenue: sWon.reduce((sum, l) => sum + (Number(l.dealValue) || 0), 0),
@@ -808,7 +802,6 @@ export class LeadService {
         restaurantName: l.restaurantName,
         status: l.status,
         assignedName: l.assignedName || 'Chưa phân công',
-        assignedPrefix: l.assignedPrefix || '',
         nextCallDate: l.nextCallDate || null,
         lastCallDate: l.lastCallDate || null,
       }));
