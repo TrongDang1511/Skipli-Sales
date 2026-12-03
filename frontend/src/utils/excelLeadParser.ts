@@ -10,6 +10,7 @@
 import * as XLSX from 'xlsx';
 import { CreateLeadInput, Lead, LEAD_STATUS_CONFIG } from '../types/lead.types';
 import { getLocalDateString } from '../lib/utils';
+import { formatReviewDisplay, parseUsReviewRating } from './review';
 
 export interface ParsedExcelRow {
   rowNumber: number;
@@ -73,6 +74,7 @@ export async function parseLeadsExcelFile(file: File): Promise<ParsedExcelRow[]>
       googleMapsUrl: pickField(raw, ['googlemapsurl', 'googlemaps', 'maps']),
       facebookUrl: pickField(raw, ['facebookurl', 'facebook', 'fb']),
       posSystem: pickField(raw, ['possystem', 'pos', 'system']) || 'Checking...',
+      reviewRating: parseUsReviewRating(pickField(raw, ['reviewrating', 'rating', 'star', 'sao'])),
       reviewCount: Number.parseInt(pickField(raw, ['reviewcount', 'review', 'reviews']) || '0', 10) || 0,
       saleNote: pickField(raw, ['salenote', 'note', 'ghichu']),
     };
@@ -102,7 +104,8 @@ export function downloadLeadImportTemplate(): void {
       googleMapsUrl: '',
       facebookUrl: '',
       posSystem: 'Checking...',
-      reviewCount: 0,
+      reviewRating: 4.7,
+      reviewCount: 18,
       saleNote: 'Khách tiềm năng khu vực San Jose',
     },
   ];
@@ -129,7 +132,8 @@ export function exportLeadsToExcel(leads: Lead[], fileNamePrefix = 'Skipli_Leads
     Email: lead.ownerEmail || '',
     'Google Maps': lead.googleMapsUrl || '',
     Facebook: lead.facebookUrl || '',
-    'Review #': lead.reviewCount ?? 0,
+    'Review #': formatReviewDisplay(lead.reviewRating, lead.reviewCount),
+    'Review Updated': lead.reviewUpdatedAt || '',
     'POS / System': lead.posSystem || 'Checking...',
     'AI Evaluation / Research Note': lead.aiEvaluation || '',
     'Sale Note': lead.latestNote || '',

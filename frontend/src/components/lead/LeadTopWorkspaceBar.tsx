@@ -15,10 +15,14 @@ import {
   Lead,
   LeadStatus,
   CreateLeadInput,
+  UpdateLeadInput,
   LEAD_STATUS_CONFIG,
   US_STATES,
 } from '../../types/lead.types';
 import { formatUsPhoneNumber } from '../../utils/phone';
+import { parseUsReviewRating } from '../../utils/review';
+import { EditableExcelCell } from './EditableExcelCell';
+import { ReviewCell } from './ReviewCell';
 import { useToast } from '../../contexts/ToastContext';
 
 export type TopWorkspaceMode = 'closed' | 'view' | 'create';
@@ -28,6 +32,13 @@ interface LeadTopWorkspaceBarProps {
   viewingLead: Lead | null;
   onChangeMode: (mode: TopWorkspaceMode) => void;
   onLeadCreated: (lead: Lead) => void;
+  onInlineUpdate?: (lead: Lead, updates: UpdateLeadInput) => Promise<void>;
+  onInlinePhoneSave?: (
+    lead: Lead,
+    field: 'hotline' | 'ownerPhone',
+    rawVal: string
+  ) => Promise<void>;
+  onStatusChange?: (lead: Lead, newStatus: LeadStatus) => Promise<void>;
 }
 
 const STATUS_OPTIONS: LeadStatus[] = [
@@ -45,6 +56,9 @@ export const LeadTopWorkspaceBar: React.FC<LeadTopWorkspaceBarProps> = ({
   viewingLead,
   onChangeMode,
   onLeadCreated,
+  onInlineUpdate,
+  onInlinePhoneSave,
+  onStatusChange,
 }) => {
   const toast = useToast();
   const restaurantInputRef = useRef<HTMLInputElement>(null);
@@ -62,6 +76,7 @@ export const LeadTopWorkspaceBar: React.FC<LeadTopWorkspaceBarProps> = ({
   const [ownerEmail, setOwnerEmail] = useState('');
   const [googleMapsUrl, setGoogleMapsUrl] = useState('');
   const [facebookUrl, setFacebookUrl] = useState('');
+  const [reviewRating, setReviewRating] = useState('');
   const [reviewCount, setReviewCount] = useState('0');
   const [saleNote, setSaleNote] = useState('');
 
@@ -92,6 +107,7 @@ export const LeadTopWorkspaceBar: React.FC<LeadTopWorkspaceBarProps> = ({
     setOwnerEmail('');
     setGoogleMapsUrl('');
     setFacebookUrl('');
+    setReviewRating('');
     setReviewCount('0');
     setSaleNote('');
     setPhoneCheckStatus('idle');
@@ -209,6 +225,7 @@ export const LeadTopWorkspaceBar: React.FC<LeadTopWorkspaceBarProps> = ({
         facebookUrl: facebookUrl.trim() || undefined,
         status,
         posSystem: posSystem.trim() || 'Checking...',
+        reviewRating: parseUsReviewRating(reviewRating),
         reviewCount: Math.max(0, Number.parseInt(reviewCount || '0', 10) || 0),
         saleNote: saleNote.trim() || undefined,
       };
@@ -238,14 +255,46 @@ export const LeadTopWorkspaceBar: React.FC<LeadTopWorkspaceBarProps> = ({
               <Eye className="w-3.5 h-3.5" />
               Chi tiết:
             </span>
-            <span className="font-mono font-bold text-slate-600">{viewingLead.leadCustomId}</span>
-            <span className="font-black text-slate-900 truncate">{viewingLead.restaurantName}</span>
-            {statusCfg && (
-              <span
-                className={`px-2 py-0.5 rounded text-[10px] font-bold border ${statusCfg.bgClass} ${statusCfg.textClass} ${statusCfg.borderClass}`}
+            <span className="font-mono font-bold text-slate-600 shrink-0">
+              {viewingLead.leadCustomId}
+            </span>
+            <div className="font-black text-slate-900 min-w-[140px] max-w-[280px]">
+              {onInlineUpdate ? (
+                <EditableExcelCell
+                  value={viewingLead.restaurantName}
+                  onSave={(val) => {
+                    if (!val.trim()) return;
+                    return onInlineUpdate(viewingLead, { restaurantName: val.trim() });
+                  }}
+                />
+              ) : (
+                <span className="truncate">{viewingLead.restaurantName}</span>
+              )}
+            </div>
+            {onStatusChange ? (
+              <select
+                value={viewingLead.status}
+                onChange={(e) => onStatusChange(viewingLead, e.target.value as LeadStatus)}
+                className={`px-2 py-0.5 rounded text-[10px] font-bold border cursor-pointer focus:outline-none ${
+                  statusCfg
+                    ? `${statusCfg.bgClass} ${statusCfg.textClass} ${statusCfg.borderClass}`
+                    : 'bg-slate-100 text-slate-700 border-slate-200'
+                }`}
               >
-                {statusCfg.label}
-              </span>
+                {STATUS_OPTIONS.map((st) => (
+                  <option key={st} value={st} className="bg-white text-slate-800">
+                    {LEAD_STATUS_CONFIG[st].label}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              statusCfg && (
+                <span
+                  className={`px-2 py-0.5 rounded text-[10px] font-bold border ${statusCfg.bgClass} ${statusCfg.textClass} ${statusCfg.borderClass}`}
+                >
+                  {statusCfg.label}
+                </span>
+              )
             )}
           </div>
 
@@ -269,89 +318,232 @@ export const LeadTopWorkspaceBar: React.FC<LeadTopWorkspaceBarProps> = ({
           </div>
         </div>
 
-        {/* 2 HÀNG NGANG CHI TIẾT */}
+        {/* 2 HÀNG NGANG CHI TIẾT (HỖ TRỢ DOUBLE-CLICK SỬA INLINE NHƯ TRONG BẢNG) */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
           <div className="bg-white rounded-lg px-2.5 py-1.5 border border-slate-200/80">
             <div className="text-[10px] font-bold text-slate-400">Hotline</div>
-            <div className="font-semibold text-sky-700 truncate">{viewingLead.hotline || '—'}</div>
+            <div className="font-semibold text-sky-700">
+              {onInlinePhoneSave ? (
+                <EditableExcelCell
+                  value={viewingLead.hotline || ''}
+                  type="phone"
+                  onSave={(val) => onInlinePhoneSave(viewingLead, 'hotline', val)}
+                />
+              ) : (
+                <span className="truncate">{viewingLead.hotline || '—'}</span>
+              )}
+            </div>
           </div>
+
           <div className="bg-white rounded-lg px-2.5 py-1.5 border border-slate-200/80">
             <div className="text-[10px] font-bold text-slate-400">Bang (State)</div>
-            <div className="font-semibold text-slate-800 truncate">{viewingLead.state || '—'}</div>
+            {onInlineUpdate ? (
+              <select
+                value={viewingLead.state}
+                onChange={(e) => onInlineUpdate(viewingLead, { state: e.target.value })}
+                className="w-full font-semibold text-slate-800 bg-transparent focus:outline-none cursor-pointer text-xs py-0.5"
+              >
+                {US_STATES.map((st) => (
+                  <option key={st.code} value={st.code}>
+                    {st.code} - {st.name}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <div className="font-semibold text-slate-800 truncate">{viewingLead.state || '—'}</div>
+            )}
           </div>
+
           <div className="bg-white rounded-lg px-2.5 py-1.5 border border-slate-200/80 lg:col-span-2">
             <div className="text-[10px] font-bold text-slate-400">Address (Địa chỉ)</div>
-            <div className="font-medium text-slate-800 truncate">
-              {viewingLead.address || 'Chưa có địa chỉ'}
+            <div className="font-medium text-slate-800">
+              {onInlineUpdate ? (
+                <EditableExcelCell
+                  value={viewingLead.address || ''}
+                  placeholder="Chưa có địa chỉ"
+                  onSave={(val) => onInlineUpdate(viewingLead, { address: val.trim() })}
+                />
+              ) : (
+                <span className="truncate">{viewingLead.address || 'Chưa có địa chỉ'}</span>
+              )}
             </div>
           </div>
+
           <div className="bg-white rounded-lg px-2.5 py-1.5 border border-slate-200/80">
             <div className="text-[10px] font-bold text-slate-400">POS / System</div>
-            <div className="font-medium text-slate-800 truncate">
-              {viewingLead.posSystem || 'Checking...'}
+            <div className="font-medium text-slate-800">
+              {onInlineUpdate ? (
+                <EditableExcelCell
+                  value={viewingLead.posSystem || 'Checking...'}
+                  onSave={(val) =>
+                    onInlineUpdate(viewingLead, { posSystem: val.trim() || 'Checking...' })
+                  }
+                />
+              ) : (
+                <span className="truncate">{viewingLead.posSystem || 'Checking...'}</span>
+              )}
             </div>
           </div>
+
           <div className="bg-white rounded-lg px-2.5 py-1.5 border border-slate-200/80">
             <div className="text-[10px] font-bold text-slate-400">Review # / Call #</div>
-            <div className="font-mono font-semibold text-slate-800">
-              {viewingLead.reviewCount ?? 0} reviews • {viewingLead.callCount ?? 0} calls
+            <div className="flex items-center justify-between gap-1">
+              {onInlineUpdate ? (
+                <div className="min-w-0">
+                  <ReviewCell
+                    reviewRating={viewingLead.reviewRating}
+                    reviewCount={viewingLead.reviewCount}
+                    reviewUpdatedAt={viewingLead.reviewUpdatedAt}
+                    onSave={(updates) => onInlineUpdate(viewingLead, updates)}
+                  />
+                </div>
+              ) : (
+                <span className="font-mono font-semibold text-slate-800">
+                  {viewingLead.reviewCount ?? 0}
+                </span>
+              )}
+              <span className="text-[11px] font-mono text-slate-500 shrink-0">
+                • {viewingLead.callCount ?? 0} calls
+              </span>
             </div>
           </div>
 
           {/* Hàng 2 */}
           <div className="bg-white rounded-lg px-2.5 py-1.5 border border-slate-200/80">
             <div className="text-[10px] font-bold text-slate-400">Owner Name</div>
-            <div className="font-medium text-slate-800 truncate">
-              {viewingLead.ownerName || '—'}
+            <div className="font-medium text-slate-800">
+              {onInlineUpdate ? (
+                <EditableExcelCell
+                  value={viewingLead.ownerName || ''}
+                  onSave={(val) => onInlineUpdate(viewingLead, { ownerName: val.trim() })}
+                />
+              ) : (
+                <span className="truncate">{viewingLead.ownerName || '—'}</span>
+              )}
             </div>
           </div>
+
           <div className="bg-white rounded-lg px-2.5 py-1.5 border border-slate-200/80">
             <div className="text-[10px] font-bold text-slate-400">Owner Phone</div>
-            <div className="font-semibold text-sky-700 truncate">
-              {viewingLead.ownerPhone || '—'}
+            <div className="font-semibold text-sky-700">
+              {onInlinePhoneSave ? (
+                <EditableExcelCell
+                  value={viewingLead.ownerPhone || ''}
+                  type="phone"
+                  onSave={(val) => onInlinePhoneSave(viewingLead, 'ownerPhone', val)}
+                />
+              ) : (
+                <span className="truncate">{viewingLead.ownerPhone || '—'}</span>
+              )}
             </div>
           </div>
+
           <div className="bg-white rounded-lg px-2.5 py-1.5 border border-slate-200/80">
             <div className="text-[10px] font-bold text-slate-400">Email</div>
-            <div className="font-medium text-slate-700 truncate">
-              {viewingLead.ownerEmail || '—'}
+            <div className="font-medium text-slate-700">
+              {onInlineUpdate ? (
+                <EditableExcelCell
+                  value={viewingLead.ownerEmail || ''}
+                  type="email"
+                  onSave={(val) => onInlineUpdate(viewingLead, { ownerEmail: val.trim() })}
+                />
+              ) : (
+                <span className="truncate">{viewingLead.ownerEmail || '—'}</span>
+              )}
             </div>
           </div>
-          <div className="bg-white rounded-lg px-2.5 py-1.5 border border-slate-200/80 flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <div className="text-[10px] font-bold text-slate-400">Maps & Facebook</div>
-              <div className="flex items-center gap-2 mt-0.5">
-                {viewingLead.googleMapsUrl ? (
-                  <a
-                    href={viewingLead.googleMapsUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-sky-600 hover:underline font-semibold"
-                  >
-                    <Globe className="w-3 h-3" /> Maps
-                  </a>
-                ) : (
-                  <span className="text-slate-300">No Maps</span>
-                )}
-                {viewingLead.facebookUrl ? (
-                  <a
-                    href={viewingLead.facebookUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-blue-600 hover:underline font-semibold"
-                  >
-                    <Share2 className="w-3 h-3" /> FB
-                  </a>
-                ) : (
-                  <span className="text-slate-300">No FB</span>
-                )}
-              </div>
+
+          <div className="bg-white rounded-lg px-2.5 py-1.5 border border-slate-200/80">
+            <div className="text-[10px] font-bold text-slate-400">Maps & Facebook</div>
+            <div className="flex items-center gap-2 mt-0.5">
+              {onInlineUpdate ? (
+                <>
+                  <EditableExcelCell
+                    value={viewingLead.googleMapsUrl || ''}
+                    type="url"
+                    placeholder="No Maps"
+                    onSave={(val) => onInlineUpdate(viewingLead, { googleMapsUrl: val.trim() })}
+                    displayRender={(val) =>
+                      val ? (
+                        <a
+                          href={String(val)}
+                          target="_blank"
+                          rel="noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="inline-flex items-center gap-1 text-sky-600 hover:underline font-semibold"
+                        >
+                          <Globe className="w-3 h-3" /> Maps
+                        </a>
+                      ) : (
+                        <span className="text-slate-300">No Maps</span>
+                      )
+                    }
+                  />
+                  <EditableExcelCell
+                    value={viewingLead.facebookUrl || ''}
+                    type="url"
+                    placeholder="No FB"
+                    onSave={(val) => onInlineUpdate(viewingLead, { facebookUrl: val.trim() })}
+                    displayRender={(val) =>
+                      val ? (
+                        <a
+                          href={String(val)}
+                          target="_blank"
+                          rel="noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="inline-flex items-center gap-1 text-blue-600 hover:underline font-semibold"
+                        >
+                          <Share2 className="w-3 h-3" /> FB
+                        </a>
+                      ) : (
+                        <span className="text-slate-300">No FB</span>
+                      )
+                    }
+                  />
+                </>
+              ) : (
+                <>
+                  {viewingLead.googleMapsUrl ? (
+                    <a
+                      href={viewingLead.googleMapsUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-sky-600 hover:underline font-semibold"
+                    >
+                      <Globe className="w-3 h-3" /> Maps
+                    </a>
+                  ) : (
+                    <span className="text-slate-300">No Maps</span>
+                  )}
+                  {viewingLead.facebookUrl ? (
+                    <a
+                      href={viewingLead.facebookUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-blue-600 hover:underline font-semibold"
+                    >
+                      <Share2 className="w-3 h-3" /> FB
+                    </a>
+                  ) : (
+                    <span className="text-slate-300">No FB</span>
+                  )}
+                </>
+              )}
             </div>
           </div>
+
           <div className="bg-white rounded-lg px-2.5 py-1.5 border border-slate-200/80 lg:col-span-2">
             <div className="text-[10px] font-bold text-slate-400">Sale Note mới nhất</div>
-            <div className="font-medium text-slate-800 truncate">
-              {viewingLead.latestNote || 'Chưa có ghi chú'}
+            <div className="font-medium text-slate-800">
+              {onInlineUpdate ? (
+                <EditableExcelCell
+                  value={viewingLead.latestNote || ''}
+                  placeholder="Chưa có ghi chú"
+                  onSave={(val) => onInlineUpdate(viewingLead, { latestNote: val.trim() })}
+                />
+              ) : (
+                <span className="truncate">{viewingLead.latestNote || 'Chưa có ghi chú'}</span>
+              )}
             </div>
           </div>
         </div>
@@ -577,15 +769,26 @@ export const LeadTopWorkspaceBar: React.FC<LeadTopWorkspaceBarProps> = ({
         </div>
 
         <div>
-          <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Review # & Note</label>
+          <label className="block text-[10px] font-bold text-slate-600 mb-0.5">
+            Rating / Review # & Note
+          </label>
           <div className="flex gap-1">
+            <input
+              type="text"
+              inputMode="decimal"
+              value={reviewRating}
+              onChange={(e) => setReviewRating(e.target.value)}
+              placeholder="4.7"
+              title="Điểm sao (0.0 - 5.0, dùng dấu chấm Mỹ)"
+              className="w-11 px-1.5 py-1.5 text-xs font-mono bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-sky-500 text-center"
+            />
             <input
               type="number"
               min={0}
               value={reviewCount}
               onChange={(e) => setReviewCount(e.target.value)}
               title="Số lượng review"
-              className="w-14 px-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-sky-500"
+              className="w-14 px-2 py-1.5 text-xs font-mono bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-sky-500"
             />
             <input
               type="text"

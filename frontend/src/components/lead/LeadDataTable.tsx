@@ -9,6 +9,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { LeadIdBadge } from './LeadIdBadge';
+import { ReviewCell } from './ReviewCell';
 import {
   Search,
   Trash2,
@@ -98,7 +99,7 @@ const SALES_DEFAULT_COL_WIDTHS: Record<string, number> = {
   ownerEmail: 175,
   googleMapsUrl: 135,
   facebookUrl: 135,
-  reviewCount: 85,
+  reviewCount: 120,
   aiEvaluation: 220,
   leadCustomId: 90,
   createdAt: 110,
@@ -297,6 +298,7 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
         }
         return prev.map((item) => (item.id === lead.id ? savedLead : item));
       });
+      setViewingLead((prev) => (prev?.id === lead.id ? savedLead : prev));
       if (successMessage) toastRef.current.success(successMessage);
       onLeadUpdatedRef.current?.();
     } catch (err: any) {
@@ -490,8 +492,11 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
       {/* 2.5 KHUNG XEM CHI TIẾT & THÊM LEAD MỚI 2 HÀNG NGANG (KHÔNG CHE BẢNG) */}
       <LeadTopWorkspaceBar
         mode={topBarMode}
-        viewingLead={viewingLead}
+        viewingLead={leads.find((l) => l.id === viewingLead?.id) || viewingLead}
         onChangeMode={setTopBarMode}
+        onInlineUpdate={handleInlineUpdate}
+        onInlinePhoneSave={handleInlinePhoneSave}
+        onStatusChange={handleStatusChange}
         onLeadCreated={(created) => {
           setLeads((prev) => [created, ...prev]);
           setStatusCounts((prev) => ({
@@ -900,16 +905,12 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
                     </td>
 
                     {/* 16. Review # */}
-                    <td className="px-2.5 py-2 border-r border-slate-200/80 text-center font-mono text-slate-700">
-                      <EditableExcelCell
-                        value={lead.reviewCount ?? 0}
-                        type="number"
-                        className="justify-center"
-                        onSave={(val) =>
-                          handleInlineUpdate(lead, {
-                            reviewCount: Math.max(0, Number.parseInt(val || '0', 10) || 0),
-                          })
-                        }
+                    <td className="px-2 py-1.5 border-r border-slate-200/80 text-center font-mono text-slate-700">
+                      <ReviewCell
+                        reviewRating={lead.reviewRating}
+                        reviewCount={lead.reviewCount}
+                        reviewUpdatedAt={lead.reviewUpdatedAt}
+                        onSave={(updates) => handleInlineUpdate(lead, updates)}
                       />
                     </td>
 

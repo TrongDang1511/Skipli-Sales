@@ -9,6 +9,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { getInitials } from '../../utils/string';
+import { formatReviewDisplay } from '../../utils/review';
 import {
   Phone,
   Copy,
@@ -210,7 +211,9 @@ export const LeadPowerWorkspace: React.FC<LeadPowerWorkspaceProps> = ({
                 Bang {lead.state}
                 {lead.ownerName ? ` • Chủ quán: ${lead.ownerName}` : ''}
                 {lead.posSystem ? ` • POS: ${lead.posSystem}` : ''}
-                {typeof lead.reviewCount === 'number' ? ` • ${lead.reviewCount} reviews` : ''}
+                {(typeof lead.reviewCount === 'number' || typeof lead.reviewRating === 'number')
+                  ? ` • ${formatReviewDisplay(lead.reviewRating, lead.reviewCount)} reviews${lead.reviewUpdatedAt ? ` (${lead.reviewUpdatedAt})` : ''}`
+                  : ''}
               </span>
             </p>
           </div>

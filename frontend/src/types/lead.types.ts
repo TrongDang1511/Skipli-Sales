@@ -36,14 +36,14 @@ export const LEAD_STATUS_FILTER_TABS: Array<{
   noteBgClass: string;
   activeBadgeClass: string;
 }> = [
-  { key: 'ALL', label: 'Tất cả', dotClass: 'bg-slate-400', noteBgClass: 'bg-slate-100/80 border-slate-200/80 text-slate-600 hover:bg-slate-100', activeBadgeClass: 'bg-slate-200 text-slate-800' },
-  { key: 'NEW', label: 'New (Never Called)', dotClass: 'bg-sky-500', noteBgClass: 'bg-sky-50/90 border-sky-200/80 text-sky-800 hover:bg-sky-100/70', activeBadgeClass: 'bg-sky-100 text-sky-700' },
-  { key: 'CALLING', label: 'Calling', dotClass: 'bg-blue-500', noteBgClass: 'bg-blue-50/90 border-blue-200/80 text-blue-800 hover:bg-blue-100/70', activeBadgeClass: 'bg-blue-100 text-blue-700' },
-  { key: 'LOW_INTERESTED', label: 'Low Interest', dotClass: 'bg-amber-400', noteBgClass: 'bg-amber-50/90 border-amber-200/80 text-amber-800 hover:bg-amber-100/70', activeBadgeClass: 'bg-amber-100 text-amber-800' },
-  { key: 'HIGH_INTERESTED', label: 'High Interest', dotClass: 'bg-orange-500', noteBgClass: 'bg-orange-50/90 border-orange-200/80 text-orange-800 hover:bg-orange-100/70', activeBadgeClass: 'bg-orange-100 text-orange-800' },
-  { key: 'HOT_LEAD', label: 'Hot Leads', dotClass: 'bg-rose-500', noteBgClass: 'bg-rose-50/90 border-rose-200/80 text-rose-800 hover:bg-rose-100/70', activeBadgeClass: 'bg-rose-100 text-rose-700' },
-  { key: 'WON', label: 'Won', dotClass: 'bg-emerald-500', noteBgClass: 'bg-emerald-50/90 border-emerald-200/80 text-emerald-800 hover:bg-emerald-100/70', activeBadgeClass: 'bg-emerald-100 text-emerald-700' },
-  { key: 'LOST', label: 'Lost', dotClass: 'bg-slate-500', noteBgClass: 'bg-slate-100/90 border-slate-300/70 text-slate-700 hover:bg-slate-200/70', activeBadgeClass: 'bg-slate-200 text-slate-700' },
+  { key: 'ALL', label: 'Tất cả', dotClass: 'bg-slate-400', noteBgClass: 'bg-slate-100/80 border-slate-200/80 text-slate-700 hover:bg-slate-100', activeBadgeClass: 'bg-slate-200 text-slate-800' },
+  { key: 'NEW', label: 'New (Never Called)', dotClass: 'bg-slate-500', noteBgClass: 'bg-slate-100 border-slate-300 text-slate-800 hover:bg-slate-200/70', activeBadgeClass: 'bg-slate-300 text-slate-900' },
+  { key: 'CALLING', label: 'Calling', dotClass: 'bg-blue-600', noteBgClass: 'bg-blue-50 border-blue-300 text-blue-800 hover:bg-blue-100/70', activeBadgeClass: 'bg-blue-600 text-white' },
+  { key: 'LOW_INTERESTED', label: 'Low Interest', dotClass: 'bg-yellow-400', noteBgClass: 'bg-yellow-50 border-yellow-300 text-yellow-900 hover:bg-yellow-100/70', activeBadgeClass: 'bg-yellow-400 text-yellow-950' },
+  { key: 'HIGH_INTERESTED', label: 'High Interest', dotClass: 'bg-purple-600', noteBgClass: 'bg-purple-50 border-purple-300 text-purple-800 hover:bg-purple-100/70', activeBadgeClass: 'bg-purple-600 text-white' },
+  { key: 'HOT_LEAD', label: 'Hot Leads', dotClass: 'bg-orange-500', noteBgClass: 'bg-orange-50 border-orange-300 text-orange-800 hover:bg-orange-100/70', activeBadgeClass: 'bg-orange-500 text-white' },
+  { key: 'WON', label: 'Won', dotClass: 'bg-emerald-600', noteBgClass: 'bg-emerald-50 border-emerald-300 text-emerald-800 hover:bg-emerald-100/70', activeBadgeClass: 'bg-emerald-600 text-white' },
+  { key: 'LOST', label: 'Lost', dotClass: 'bg-red-600', noteBgClass: 'bg-red-50 border-red-300 text-red-800 hover:bg-red-100/70', activeBadgeClass: 'bg-red-600 text-white' },
 ];
 
 export type LeadScheduleFilter = 'ALL' | 'TODAY' | 'OVERDUE' | 'UPCOMING' | 'UNSCHEDULED';
@@ -73,7 +73,9 @@ export interface Lead {
   googleMapsUrl: string;            // Link Google Maps
   facebookUrl: string;              // Link Fanpage Facebook
   posSystem?: string;               // Hệ thống POS / System đang dùng (Mặc định: Checking...)
+  reviewRating?: number | null;     // Điểm sao trung bình chuẩn Mỹ 0.0 - 5.0 (VD: 4.7)
   reviewCount?: number;             // Số lượng review Google (Mặc định: 0)
+  reviewUpdatedAt?: string | null;  // Ngày nhập/cập nhật lượng review (YYYY-MM-DD)
   status: LeadStatus;               // 1 trong 7 trạng thái  
   assignedTo: string;               // User ID của Sales phụ trách
   assignedName: string;             // Tên hiển thị của Sales phụ trách
@@ -102,7 +104,9 @@ export interface CreateLeadInput {
   facebookUrl?: string;             // ⚪ Tùy chọn
   status?: LeadStatus;              // ⚪ Mặc định NEW
   posSystem?: string;               // ⚪ Mặc định Checking...
+  reviewRating?: number | null;     // ⚪ Điểm sao 0.0 - 5.0
   reviewCount?: number;             // ⚪ Mặc định 0
+  reviewUpdatedAt?: string | null;  // ⚪ Ngày cập nhật review (YYYY-MM-DD)
   saleNote?: string;                // ⚪ Tùy chọn
   aiEvaluation?: string;            // ⚪ Tùy chọn
 }
@@ -172,7 +176,6 @@ export interface LeadNote {
   leadId: string;
   authorId: string;
   authorName: string;
-  authorPrefix?: string;
   callResult: CallResultType;
   content: string;
   nextCallDate?: string | null;
@@ -329,64 +332,64 @@ export const LEAD_STATUS_CONFIG: Record<
   NEW: {
     label: 'New (Never Called)',
     description: 'Not yet contacted',
-    bgClass: 'bg-[#E0F2FE]',
-    textClass: 'text-[#0369A1]',
-    borderClass: 'border-[#BAE6FD]',
-    dotColor: 'bg-[#0284C7]',
+    bgClass: 'bg-slate-200',
+    textClass: 'text-slate-800',
+    borderClass: 'border-slate-300',
+    dotColor: 'bg-slate-500',
     isFollowUp: false,
   },
   CALLING: {
     label: 'Calling',
     description: 'In outreach process',
-    bgClass: 'bg-[#FEF08A]',
-    textClass: 'text-[#A16207]',
-    borderClass: 'border-[#FDE047]',
-    dotColor: 'bg-[#CA8A04]',
+    bgClass: 'bg-blue-600',
+    textClass: 'text-white',
+    borderClass: 'border-blue-700',
+    dotColor: 'bg-blue-600',
     isFollowUp: true,
   },
   LOW_INTERESTED: {
     label: 'Low Interested',
     description: 'Needs further nurturing',
-    bgClass: 'bg-[#FEF9C3]',
-    textClass: 'text-[#B45309]',
-    borderClass: 'border-[#FDE68A]',
-    dotColor: 'bg-[#D97706]',
+    bgClass: 'bg-yellow-400',
+    textClass: 'text-yellow-950',
+    borderClass: 'border-yellow-500',
+    dotColor: 'bg-yellow-400',
     isFollowUp: true,
   },
   HIGH_INTERESTED: {
     label: 'High Interested',
     description: 'High prospect, inquired pricing',
-    bgClass: 'bg-[#FEF3C7]',
-    textClass: 'text-[#B45309]',
-    borderClass: 'border-[#FCD34D]',
-    dotColor: 'bg-[#D97706]',
+    bgClass: 'bg-purple-600',
+    textClass: 'text-white',
+    borderClass: 'border-purple-700',
+    dotColor: 'bg-purple-600',
     isFollowUp: true,
   },
   HOT_LEAD: {
     label: 'Hot (70-80%)',
     description: '70-80% close probability',
-    bgClass: 'bg-[#FFEDD5]',
-    textClass: 'text-[#C2410C]',
-    borderClass: 'border-[#FDBA74]',
-    dotColor: 'bg-[#EA580C]',
+    bgClass: 'bg-orange-500',
+    textClass: 'text-white',
+    borderClass: 'border-orange-600',
+    dotColor: 'bg-orange-500',
     isFollowUp: true,
   },
   WON: {
     label: 'Won (Signed Deal)',
     description: 'Deal closed & signed',
-    bgClass: 'bg-[#DCFCE7]',
-    textClass: 'text-[#15803D]',
-    borderClass: 'border-[#86EFAC]',
-    dotColor: 'bg-[#16A34A]',
+    bgClass: 'bg-emerald-600',
+    textClass: 'text-white',
+    borderClass: 'border-emerald-700',
+    dotColor: 'bg-emerald-600',
     isFollowUp: false,
   },
   LOST: {
     label: 'Lost (Declined)',
     description: 'Deal lost or declined',
-    bgClass: 'bg-[#FFE4E6]',
-    textClass: 'text-[#BE123C]',
-    borderClass: 'border-[#FECDD3]',
-    dotColor: 'bg-[#E11D48]',
+    bgClass: 'bg-red-600',
+    textClass: 'text-white',
+    borderClass: 'border-red-700',
+    dotColor: 'bg-red-600',
     isFollowUp: false,
   },
 };
