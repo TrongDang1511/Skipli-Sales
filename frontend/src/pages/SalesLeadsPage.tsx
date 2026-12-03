@@ -7,19 +7,16 @@
  * ==============================================================================
  */
 
-import React, { useState, useEffect, useRef } from 'react';
-import { Calendar, UserCheck } from 'lucide-react';
-import { useAuth } from '../contexts/AuthContext';
+import React, { useState, useEffect } from 'react';
+import { Calendar } from 'lucide-react';
 import { LeadDataTable } from '../components/lead/LeadDataTable';
 import { LeadPowerWorkspace } from '../components/lead/LeadPowerWorkspace';
-import { QuickAddLeadModal } from '../components/lead/QuickAddLeadModal';
 import { ExcelImportModal } from '../components/lead/ExcelImportModal';
 import { PageHeader } from '../components/layout/AppShell';
+import { useSplitPaneWidth } from '../hooks/useSplitPaneWidth';
 import { Lead } from '../types/lead.types';
 
 export const SalesLeadsPage: React.FC = () => {
-  const { user } = useAuth();
-
   // Định dạng ngày hôm nay theo tiếng Việt chuẩn (VD: "Thứ Hai, 23/11/2026")
   const rawFormatted = new Intl.DateTimeFormat('vi-VN', {
     weekday: 'long',
@@ -29,16 +26,13 @@ export const SalesLeadsPage: React.FC = () => {
   }).format(new Date());
   const displayDate = rawFormatted.charAt(0).toUpperCase() + rawFormatted.slice(1);
 
-  const [isAddLeadModalOpen, setIsAddLeadModalOpen] = useState(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
 
   // State Power Calling Split View + Resizable Divider + Arrow Navigation
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
   const [visibleLeads, setVisibleLeads] = useState<Lead[]>([]);
-  const [leftWidthPercent, setLeftWidthPercent] = useState(60);
-  const splitContainerRef = useRef<HTMLDivElement | null>(null);
-  const isDraggingRef = useRef(false);
+  const { leftWidthPercent, splitContainerRef, startDragging } = useSplitPaneWidth(60);
 
   // Phím tắt mũi tên Lên/Xuống để chuyển nhanh giữa các Lead trong bảng trái
   useEffect(() => {
@@ -63,48 +57,16 @@ export const SalesLeadsPage: React.FC = () => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [selectedLead, visibleLeads]);
 
-  // Xử lý kéo giãn thanh chia Split View (45% - 75%)
-  useEffect(() => {
-    const handleMouseMove = (e: MouseEvent) => {
-      if (!isDraggingRef.current || !splitContainerRef.current) return;
-      const rect = splitContainerRef.current.getBoundingClientRect();
-      const rawPercent = ((e.clientX - rect.left) / rect.width) * 100;
-      const clamped = Math.min(75, Math.max(45, rawPercent));
-      setLeftWidthPercent(clamped);
-    };
-
-    const handleMouseUp = () => {
-      if (isDraggingRef.current) {
-        isDraggingRef.current = false;
-        document.body.style.cursor = '';
-      }
-    };
-
-    window.addEventListener('mousemove', handleMouseMove);
-    window.addEventListener('mouseup', handleMouseUp);
-    return () => {
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mouseup', handleMouseUp);
-    };
-  }, []);
-
   return (
     <div className="flex-1 flex flex-col min-w-0">
       <PageHeader
         breadcrumbs={['Bàn Làm Việc', 'Tiếp Cận Nhà Hàng', 'Leads Của Tôi']}
         title="Leads Của Tôi"
         actions={
-          <>
-            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#071E3D]/5 border border-[#071E3D]/15 text-xs text-[#071E3D] font-mono font-bold">
-              <UserCheck className="w-3.5 h-3.5 text-sky-600" />
-              <span>Prefix: {user?.salesPrefix || '--'}</span>
-            </div>
-
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-xs text-slate-700 font-medium">
-              <Calendar className="w-3.5 h-3.5 text-slate-400" />
-              <span>{displayDate}</span>
-            </div>
-          </>
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-xs text-slate-700 font-medium">
+            <Calendar className="w-3.5 h-3.5 text-slate-400" />
+            <span>{displayDate}</span>
+          </div>
         }
       />
 
@@ -124,7 +86,6 @@ export const SalesLeadsPage: React.FC = () => {
             }
           >
             <LeadDataTable
-              onOpenAddModal={() => setIsAddLeadModalOpen(true)}
               onOpenImportModal={() => setIsImportModalOpen(true)}
               refreshTrigger={refreshTrigger}
               selectedLeadId={selectedLead?.id || null}
@@ -137,10 +98,7 @@ export const SalesLeadsPage: React.FC = () => {
             <>
               {/* Thanh chia kéo giãn (chỉ hiện trên màn hình lớn) */}
               <div
-                onMouseDown={() => {
-                  isDraggingRef.current = true;
-                  document.body.style.cursor = 'col-resize';
-                }}
+                onMouseDown={startDragging}
                 className="hidden lg:flex w-3 self-stretch items-center justify-center cursor-col-resize group select-none shrink-0"
                 title="Kéo để điều chỉnh độ rộng bảng"
               >
@@ -161,15 +119,6 @@ export const SalesLeadsPage: React.FC = () => {
           )}
         </div>
       </main>
-
-      {/* Modal Thêm Lead Tốc Độ Cao */}
-      <QuickAddLeadModal
-        isOpen={isAddLeadModalOpen}
-        onClose={() => setIsAddLeadModalOpen(false)}
-        onLeadCreated={() => {
-          setRefreshTrigger((prev) => prev + 1);
-        }}
-      />
 
       {/* Modal Import Excel */}
       <ExcelImportModal

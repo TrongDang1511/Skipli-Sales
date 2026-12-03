@@ -9,11 +9,11 @@
 import React, { useState, useMemo } from 'react';
 import { Check, Search, ChevronDown, UserX } from 'lucide-react';
 import { UserProfile } from '../../services/auth.api';
+import { getInitials } from '../../utils/string';
 
 interface AdminAssignDropdownProps {
   currentAssignedId: string;
   currentAssignedName: string;
-  currentPrefix: string;
   salesList: UserProfile[];
   onSelectSales: (salesId: string) => void;
   direction?: 'down' | 'up';
@@ -22,7 +22,6 @@ interface AdminAssignDropdownProps {
 export const AdminAssignDropdown: React.FC<AdminAssignDropdownProps> = ({
   currentAssignedId,
   currentAssignedName,
-  currentPrefix,
   salesList,
   onSelectSales,
   direction = 'down',
@@ -34,10 +33,8 @@ export const AdminAssignDropdown: React.FC<AdminAssignDropdownProps> = ({
   const filteredSales = useMemo(() => {
     return salesList
       .filter((u) => u.isActive)
-      .filter(
-        (u) =>
-          u.fullName.toLowerCase().includes(searchTerm.toLowerCase().trim()) ||
-          u.salesPrefix?.toLowerCase().includes(searchTerm.toLowerCase().trim())
+      .filter((u) =>
+        u.fullName.toLowerCase().includes(searchTerm.toLowerCase().trim())
       );
   }, [salesList, searchTerm]);
 
@@ -57,7 +54,7 @@ export const AdminAssignDropdown: React.FC<AdminAssignDropdownProps> = ({
             isUnassigned ? 'bg-amber-100 text-amber-700' : 'bg-slate-900 text-white'
           }`}
         >
-          {isUnassigned ? <UserX className="w-3 h-3" /> : currentPrefix || 'SR'}
+          {isUnassigned ? <UserX className="w-3 h-3" /> : getInitials(currentAssignedName, 'SR')}
         </div>
         <span
           className={`text-xs truncate max-w-[110px] group-hover:text-sky-600 transition-colors ${
@@ -119,7 +116,7 @@ export const AdminAssignDropdown: React.FC<AdminAssignDropdownProps> = ({
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       <div className="w-5 h-5 rounded-full bg-slate-100 text-slate-700 font-bold text-[9px] flex items-center justify-center shrink-0 border border-slate-200">
-                        {sales.salesPrefix || 'SR'}
+                        {getInitials(sales.fullName, 'SR')}
                       </div>
                       <span className="truncate text-slate-800 text-xs">
                         {sales.fullName}

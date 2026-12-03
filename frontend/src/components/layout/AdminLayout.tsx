@@ -4,6 +4,7 @@ import { LayoutDashboard, Users, Building2 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { authApi } from '../../services/auth.api';
 import { AppShell, NavGroupConfig } from './AppShell';
+import { getInitials } from '../../utils/string';
 
 export const AdminLayout: React.FC = () => {
   const { user, logout } = useAuth();
@@ -70,7 +71,7 @@ export const AdminLayout: React.FC = () => {
       homePath="/"
       navGroups={navGroups}
       userDisplayName={user?.fullName || 'Quản trị viên'}
-      userAvatarText={user?.salesPrefix || 'AD'}
+      userAvatarText={getInitials(user?.fullName, 'AD')}
       userRoleSubtitle="Quản trị viên"
       avatarTone="navy"
       onLogout={logout}

@@ -12,18 +12,17 @@ import { useSearchParams } from 'react-router-dom';
 import { Calendar } from 'lucide-react';
 import { AdminLeadDataTable } from '../components/lead/AdminLeadDataTable';
 import { LeadPowerWorkspace } from '../components/lead/LeadPowerWorkspace';
-import { QuickAddLeadModal } from '../components/lead/QuickAddLeadModal';
 import { ExcelImportModal } from '../components/lead/ExcelImportModal';
 import { PageHeader } from '../components/layout/AppShell';
-import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
+import { useSplitPaneWidth } from '../hooks/useSplitPaneWidth';
 import { Lead } from '../types/lead.types';
 
 export const AdminLeadsPage: React.FC = () => {
   const [searchParams] = useSearchParams();
-  const [isAddLeadModalOpen, setIsAddLeadModalOpen] = useState(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
+  const { leftWidthPercent, splitContainerRef, startDragging } = useSplitPaneWidth(60);
 
   // State lọc được kích hoạt từ thẻ KPI (đồng bộ trực tiếp với URL ?assignedTo=...)
   const [activeKpiFilter, setActiveKpiFilter] = useState<string | undefined>(
@@ -57,52 +56,53 @@ export const AdminLeadsPage: React.FC = () => {
         }
       />
 
-      {/* MAIN CONTENT: BẢNG EXCEL SHEET TOÀN MÀN HÌNH */}
+      {/* MAIN CONTENT: SPLIT VIEW BẢNG TRÁI + TIMELINE PHẢI (KHÔNG PHỦ MỜ) */}
       <main className="p-4 sm:p-5 space-y-4 flex-1 min-w-0">
-        <AdminLeadDataTable
-          onOpenAddModal={() => setIsAddLeadModalOpen(true)}
-          onOpenImportModal={() => setIsImportModalOpen(true)}
-          refreshTrigger={refreshTrigger}
-          externalSalesFilter={activeKpiFilter}
-          onClearExternalFilter={() => setActiveKpiFilter(undefined)}
-          selectedLeadId={selectedLead?.id || null}
-          onSelectLead={(lead) => setSelectedLead(lead)}
-        />
-
-        {/* Drawer Timeline & Ghi Chú Power Calling cho Admin */}
-        <Sheet
-          open={Boolean(selectedLead)}
-          onOpenChange={(open) => {
-            if (!open) setSelectedLead(null);
-          }}
+        <div
+          ref={splitContainerRef}
+          className="flex flex-col lg:flex-row items-start gap-4 lg:gap-0"
         >
-          <SheetContent
-            side="right"
-            className="w-full sm:max-w-[460px] p-0 border-l border-slate-200 overflow-hidden [&>button]:hidden"
+          <div
+            className="w-full min-w-0 transition-[width] duration-150"
+            style={
+              selectedLead && typeof window !== 'undefined' && window.innerWidth >= 1024
+                ? { width: `${leftWidthPercent}%` }
+                : undefined
+            }
           >
-            <SheetTitle className="sr-only">Lịch sử ghi chú cuộc gọi</SheetTitle>
-            {selectedLead && (
-              <LeadPowerWorkspace
-                variant="drawer"
-                lead={selectedLead}
-                onClose={() => setSelectedLead(null)}
-                onLeadSynced={(updatedLead) => {
-                  setSelectedLead(updatedLead);
-                  setRefreshTrigger((prev) => prev + 1);
-                }}
-              />
-            )}
-          </SheetContent>
-        </Sheet>
+            <AdminLeadDataTable
+              onOpenImportModal={() => setIsImportModalOpen(true)}
+              refreshTrigger={refreshTrigger}
+              externalSalesFilter={activeKpiFilter}
+              onClearExternalFilter={() => setActiveKpiFilter(undefined)}
+              selectedLeadId={selectedLead?.id || null}
+              onSelectLead={(lead) => setSelectedLead(lead)}
+            />
+          </div>
 
-        {/* Modal Thêm Lead Nhanh */}
-        <QuickAddLeadModal
-          isOpen={isAddLeadModalOpen}
-          onClose={() => setIsAddLeadModalOpen(false)}
-          onLeadCreated={() => {
-            setRefreshTrigger((prev) => prev + 1);
-          }}
-        />
+          {selectedLead && (
+            <>
+              <div
+                onMouseDown={startDragging}
+                className="hidden lg:flex w-3 self-stretch items-center justify-center cursor-col-resize group select-none shrink-0"
+                title="Kéo để điều chỉnh độ rộng bảng"
+              >
+                <div className="w-1 h-14 rounded-full bg-slate-200 group-hover:bg-sky-500 transition-colors" />
+              </div>
+
+              <div className="w-full lg:flex-1 min-w-0">
+                <LeadPowerWorkspace
+                  lead={selectedLead}
+                  onClose={() => setSelectedLead(null)}
+                  onLeadSynced={(updatedLead) => {
+                    setSelectedLead(updatedLead);
+                    setRefreshTrigger((prev) => prev + 1);
+                  }}
+                />
+              </div>
+            </>
+          )}
+        </div>
 
         {/* Modal Import Excel */}
         <ExcelImportModal

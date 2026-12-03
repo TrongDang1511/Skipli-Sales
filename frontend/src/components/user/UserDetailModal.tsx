@@ -3,7 +3,6 @@ import {
   X,
   User,
   Mail,
-  Tag,
   Shield,
   Calendar,
   Lock,
@@ -15,6 +14,7 @@ import {
 } from 'lucide-react';
 import { authApi, UserProfile } from '../../services/auth.api';
 import { useToast } from '../../contexts/ToastContext';
+import { getInitials } from '../../utils/string';
 
 interface UserDetailModalProps {
   isOpen: boolean;
@@ -36,14 +36,12 @@ export const UserDetailModal: React.FC<UserDetailModalProps> = ({
   const toast = useToast();
   const [mode, setMode] = useState<'view' | 'edit'>(initialMode);
   const [fullName, setFullName] = useState('');
-  const [salesPrefix, setSalesPrefix] = useState('');
   const [isActive, setIsActive] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     if (user) {
       setFullName(user.fullName);
-      setSalesPrefix(user.salesPrefix);
       setIsActive(user.isActive);
       setMode(initialMode);
     }
@@ -59,13 +57,11 @@ export const UserDetailModal: React.FC<UserDetailModalProps> = ({
 
     try {
       const cleanName = fullName.trim();
-      const cleanPrefix = salesPrefix.toUpperCase().trim();
 
       let latestUser: UserProfile = user;
-      if (cleanName !== user.fullName || cleanPrefix !== user.salesPrefix) {
+      if (cleanName !== user.fullName) {
         const res = await authApi.updateUser(user.id, {
           fullName: cleanName,
-          salesPrefix: cleanPrefix,
         });
         if (res.data?.user) {
           latestUser = res.data.user;
@@ -104,7 +100,7 @@ export const UserDetailModal: React.FC<UserDetailModalProps> = ({
                   : 'bg-sky-50 border-sky-200 text-sky-700'
               }`}
             >
-              {user.salesPrefix || 'SH'}
+              {getInitials(user.fullName, user.role === 'ADMIN' ? 'AD' : 'SR')}
             </div>
             <div>
               <div className="flex items-center gap-2">
@@ -228,32 +224,6 @@ export const UserDetailModal: React.FC<UserDetailModalProps> = ({
                       className="w-full pl-10 pr-4 py-2 rounded-xl text-xs font-medium bg-slate-50 border border-slate-200 text-slate-600 cursor-not-allowed"
                     />
                   </div>
-                </div>
-
-                {/* Mã Tiền Tố Sales Prefix */}
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Mã Tiền Tố Prefix (Định Danh Leads)
-                  </label>
-                  <div className="relative">
-                    <Tag className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="text"
-                      disabled={mode === 'view'}
-                      value={salesPrefix}
-                      onChange={(e) => setSalesPrefix(e.target.value.toUpperCase())}
-                      maxLength={4}
-                      required
-                      className={`w-full pl-10 pr-4 py-2 rounded-xl text-xs font-mono font-bold uppercase border transition-all ${
-                        mode === 'view'
-                          ? 'bg-slate-50 border-slate-200 text-slate-800 cursor-not-allowed'
-                          : 'bg-white border-slate-300 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20'
-                      }`}
-                    />
-                  </div>
-                  <p className="text-[11px] text-slate-400 mt-1">
-                    Tiền tố gán tự động vào khách hàng nhà hàng (VD: {salesPrefix || 'TR'}_1001).
-                  </p>
                 </div>
               </div>
             </div>

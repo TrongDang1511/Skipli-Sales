@@ -4,6 +4,7 @@ import { LayoutDashboard, Building2 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { leadApi } from '../../services/lead.api';
 import { AppShell, NavGroupConfig } from './AppShell';
+import { getInitials } from '../../utils/string';
 
 export const SalesLayout: React.FC = () => {
   const { user, logout } = useAuth();
@@ -64,8 +65,8 @@ export const SalesLayout: React.FC = () => {
       homePath="/workspace"
       navGroups={navGroups}
       userDisplayName={user?.fullName || 'Chuyên Viên Sales'}
-      userAvatarText={user?.salesPrefix || '--'}
-      userRoleSubtitle={`Mã: ${user?.salesPrefix || '--'}`}
+      userAvatarText={getInitials(user?.fullName, 'SR')}
+      userRoleSubtitle="Chuyên viên Sales"
       avatarTone="sky"
       onLogout={logout}
     />

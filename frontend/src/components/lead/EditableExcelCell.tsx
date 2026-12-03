@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { formatUsPhoneNumber } from './QuickAddLeadModal';
+import { formatUsPhoneNumber } from '../../utils/phone';
 
 interface EditableExcelCellProps {
   value: string | number;
