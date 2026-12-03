@@ -20,6 +20,7 @@ import {
   FileSpreadsheet,
   Download,
   Pencil,
+  Pin,
 } from 'lucide-react';
 import { leadApi, extractApiErrorMessage } from '../../services/lead.api';
 import {
@@ -43,6 +44,7 @@ import { PhoneActionCell } from './PhoneActionCell';
 import { LeadTopWorkspaceBar, TopWorkspaceMode } from './LeadTopWorkspaceBar';
 import { formatUsPhoneNumber } from '../../utils/phone';
 import { useResizableColumns } from '../../hooks/useResizableColumns';
+import { usePinnedColumns } from '../../hooks/usePinnedColumns';
 import { WonDealModal } from './WonDealModal';
 import { LostReasonModal } from './LostReasonModal';
 import { getLocalDateString } from '@/lib/utils';
@@ -80,7 +82,7 @@ const EMPTY_COUNTS: LeadStatusCounts = {
   LOST: 0,
 };
 
-const SALES_PINNED_COLS = ['restaurantName', 'state', 'hotline', 'ownerName', 'ownerPhone', 'status'];
+const SALES_DEFAULT_PINNED_COLS = ['restaurantName', 'state', 'hotline', 'ownerName', 'ownerPhone', 'status'];
 
 const SALES_DEFAULT_COL_WIDTHS: Record<string, number> = {
   restaurantName: 165,
@@ -109,19 +111,18 @@ const SALES_DEFAULT_COL_WIDTHS: Record<string, number> = {
 const SALES_TABLE_COLUMNS: Array<{
   key: string;
   label: string;
-  pinned?: boolean;
-  isLastPinned?: boolean;
+  pinnable?: boolean;
   center?: boolean;
   resizable?: boolean;
 }> = [
-  { key: 'restaurantName', label: 'Business Name', pinned: true, resizable: true },
-  { key: 'state', label: 'State', pinned: true, resizable: true },
-  { key: 'hotline', label: 'Hotline', pinned: true, resizable: true },
-  { key: 'ownerName', label: 'Owner Name', pinned: true, resizable: true },
-  { key: 'ownerPhone', label: 'Owner Phone', pinned: true, resizable: true },
-  { key: 'status', label: 'Status', pinned: true, isLastPinned: true, resizable: true },
-  { key: 'latestNote', label: 'Sale Note', resizable: true },
-  { key: 'nextCallDate', label: 'Next Call Date', resizable: true },
+  { key: 'restaurantName', label: 'Business Name', pinnable: true, resizable: true },
+  { key: 'state', label: 'State', pinnable: true, resizable: true },
+  { key: 'hotline', label: 'Hotline', pinnable: true, resizable: true },
+  { key: 'ownerName', label: 'Owner Name', pinnable: true, resizable: true },
+  { key: 'ownerPhone', label: 'Owner Phone', pinnable: true, resizable: true },
+  { key: 'status', label: 'Status', pinnable: true, resizable: true },
+  { key: 'latestNote', label: 'Sale Note', pinnable: true, resizable: true },
+  { key: 'nextCallDate', label: 'Next Call Date', pinnable: true, resizable: true },
   { key: 'callCount', label: 'Call #', center: true, resizable: true },
   { key: 'lastCallDate', label: 'Last Call Date', resizable: true },
   { key: 'dealOrLost', label: 'Deal Value / Lý do Lost', resizable: true },
@@ -192,9 +193,16 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
   const [topBarMode, setTopBarMode] = useState<TopWorkspaceMode>('closed');
   const [viewingLead, setViewingLead] = useState<Lead | null>(null);
 
-  // Kéo giãn độ rộng cột & tự tính sticky left cho 6 cột ghim
-  const { widths, startResize, getStickyLeft, totalWidth } = useResizableColumns(
+  // Kéo giãn độ rộng cột & khóa cứng (sticky left) tùy biến theo người dùng
+  const { widths, startResize, totalWidth } = useResizableColumns(
     'skipli_sales_col_widths_v1',
+    SALES_DEFAULT_COL_WIDTHS
+  );
+  const { togglePin, isPinned, lastPinnedKey, getStickyLeft, getCellPinProps } = usePinnedColumns(
+    'skipli_sales_pinned_cols_v1',
+    SALES_DEFAULT_PINNED_COLS,
+    SALES_TABLE_COLUMNS.map((c) => c.key),
+    widths,
     SALES_DEFAULT_COL_WIDTHS
   );
 
@@ -497,6 +505,7 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
         onInlineUpdate={handleInlineUpdate}
         onInlinePhoneSave={handleInlinePhoneSave}
         onStatusChange={handleStatusChange}
+        onOpenTimeline={(lead) => onSelectLead?.(lead)}
         onLeadCreated={(created) => {
           setLeads((prev) => [created, ...prev]);
           setStatusCounts((prev) => ({
@@ -519,9 +528,9 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
             <tr className="bg-[#0F243E] text-white text-[11px] font-bold">
               {SALES_TABLE_COLUMNS.map((col) => {
                 const colWidth = widths[col.key] || SALES_DEFAULT_COL_WIDTHS[col.key];
-                const stickyLeft = col.pinned
-                  ? getStickyLeft(SALES_PINNED_COLS, col.key)
-                  : undefined;
+                const colPinned = isPinned(col.key);
+                const stickyLeft = colPinned ? getStickyLeft(col.key) : undefined;
+                const isLastPin = colPinned && col.key === lastPinnedKey;
 
                 return (
                   <th
@@ -530,12 +539,12 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
                       width: colWidth,
                       minWidth: colWidth,
                       maxWidth: colWidth,
-                      ...(col.pinned ? { left: stickyLeft } : {}),
+                      ...(colPinned ? { left: stickyLeft } : {}),
                     }}
-                    className={`relative select-none px-2.5 py-2.5 whitespace-nowrap overflow-hidden text-ellipsis ${
-                      col.pinned
+                    className={`group/th relative select-none px-2.5 py-2.5 whitespace-nowrap overflow-hidden text-ellipsis ${
+                      colPinned
                         ? `sticky z-30 bg-[#0F243E] ${
-                            col.isLastPinned
+                            isLastPin
                               ? 'border-r border-white/20 shadow-[3px_0_6px_-2px_rgba(15,23,42,0.35)]'
                               : 'border-r border-white/10'
                           }`
@@ -544,7 +553,30 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
                         : 'border-r border-white/10'
                     } ${col.center ? 'text-center' : ''}`}
                   >
-                    <span className="block truncate pr-1.5">{col.label}</span>
+                    <div className="flex items-center justify-between gap-1 pr-1.5">
+                      <span className="truncate flex-1">{col.label}</span>
+                      {col.pinnable && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            togglePin(col.key);
+                          }}
+                          title={
+                            colPinned
+                              ? 'Bỏ khóa cứng cột này'
+                              : 'Khóa cứng cột này (không cuộn ngang)'
+                          }
+                          className={`shrink-0 p-0.5 rounded transition-opacity cursor-pointer ${
+                            colPinned
+                              ? 'text-sky-300 opacity-100 hover:bg-white/10'
+                              : 'text-slate-300 opacity-25 group-hover/th:opacity-90 hover:text-white hover:bg-white/10'
+                          }`}
+                        >
+                          <Pin className={`w-3 h-3 ${colPinned ? 'fill-sky-300/30' : ''}`} />
+                        </button>
+                      )}
+                    </div>
                     {col.resizable !== false && (
                       <div
                         onMouseDown={(e) => startResize(col.key, e)}
@@ -599,6 +631,10 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
                     onClick={() => {
                       setViewingLead(lead);
                       setTopBarMode('view');
+                      // Nếu Timeline Note đang mở -> tự động chuyển Timeline sang dòng Lead đang chọn
+                      if (selectedLeadId) {
+                        onSelectLead?.(lead);
+                      }
                     }}
                     className={`group transition-colors cursor-pointer ${
                       isSelected || viewingLead?.id === lead.id
@@ -606,10 +642,10 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
                         : 'hover:bg-slate-50 bg-white'
                     }`}
                   >
-                    {/* 1. Business Name (Ghim cố định) */}
+                    {/* 1. Business Name */}
                     <td
-                      style={{ left: getStickyLeft(SALES_PINNED_COLS, 'restaurantName') }}
-                      className={`sticky z-10 ${stickyBg} px-2.5 py-2 border-r border-slate-200/80 font-semibold text-slate-900 overflow-hidden`}
+                      style={getCellPinProps('restaurantName', stickyBg).style}
+                      className={`${getCellPinProps('restaurantName', stickyBg).pinClass} px-2.5 py-2 font-semibold text-slate-900 overflow-hidden`}
                     >
                       <EditableExcelCell
                         value={lead.restaurantName}
@@ -620,10 +656,10 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
                       />
                     </td>
 
-                    {/* 2. State (Ghim cố định) */}
+                    {/* 2. State */}
                     <td
-                      style={{ left: getStickyLeft(SALES_PINNED_COLS, 'state') }}
-                      className={`sticky z-10 ${stickyBg} px-1.5 py-2 border-r border-slate-200/80 whitespace-nowrap overflow-hidden`}
+                      style={getCellPinProps('state', stickyBg).style}
+                      className={`${getCellPinProps('state', stickyBg).pinClass} px-1.5 py-2 whitespace-nowrap overflow-hidden`}
                     >
                       <select
                         value={lead.state}
@@ -638,10 +674,10 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
                       </select>
                     </td>
 
-                    {/* 3. Hotline (Ghim cố định + Icon điện thoại bàn đơn sắc) */}
+                    {/* 3. Hotline (Icon điện thoại bàn đơn sắc) */}
                     <td
-                      style={{ left: getStickyLeft(SALES_PINNED_COLS, 'hotline') }}
-                      className={`sticky z-10 ${stickyBg} px-2 py-2 border-r border-slate-200/80 whitespace-nowrap overflow-hidden`}
+                      style={getCellPinProps('hotline', stickyBg).style}
+                      className={`${getCellPinProps('hotline', stickyBg).pinClass} px-2 py-2 whitespace-nowrap overflow-hidden`}
                     >
                       <PhoneActionCell
                         phone={lead.hotline}
@@ -651,10 +687,10 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
                       />
                     </td>
 
-                    {/* 4. Owner Name (Ghim cố định) */}
+                    {/* 4. Owner Name */}
                     <td
-                      style={{ left: getStickyLeft(SALES_PINNED_COLS, 'ownerName') }}
-                      className={`sticky z-10 ${stickyBg} px-2.5 py-2 border-r border-slate-200/80 text-slate-800 overflow-hidden`}
+                      style={getCellPinProps('ownerName', stickyBg).style}
+                      className={`${getCellPinProps('ownerName', stickyBg).pinClass} px-2.5 py-2 text-slate-800 overflow-hidden`}
                     >
                       <EditableExcelCell
                         value={lead.ownerName || ''}
@@ -662,10 +698,10 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
                       />
                     </td>
 
-                    {/* 5. Owner Phone (Ghim cố định + Icon di động đơn sắc) */}
+                    {/* 5. Owner Phone (Icon di động đơn sắc) */}
                     <td
-                      style={{ left: getStickyLeft(SALES_PINNED_COLS, 'ownerPhone') }}
-                      className={`sticky z-10 ${stickyBg} px-2 py-2 border-r border-slate-200/80 whitespace-nowrap overflow-hidden`}
+                      style={getCellPinProps('ownerPhone', stickyBg).style}
+                      className={`${getCellPinProps('ownerPhone', stickyBg).pinClass} px-2 py-2 whitespace-nowrap overflow-hidden`}
                     >
                       <PhoneActionCell
                         phone={lead.ownerPhone || ''}
@@ -675,10 +711,10 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
                       />
                     </td>
 
-                    {/* 6. Status (Ghim cố định cuối + Đổ bóng phân tách) */}
+                    {/* 6. Status */}
                     <td
-                      style={{ left: getStickyLeft(SALES_PINNED_COLS, 'status') }}
-                      className={`sticky z-10 ${stickyBg} px-1.5 py-2 border-r border-slate-300/90 whitespace-nowrap overflow-hidden shadow-[3px_0_6px_-2px_rgba(15,23,42,0.12)]`}
+                      style={getCellPinProps('status', stickyBg).style}
+                      className={`${getCellPinProps('status', stickyBg).pinClass} px-1.5 py-2 whitespace-nowrap overflow-hidden`}
                     >
                       <select
                         value={lead.status}
@@ -698,9 +734,10 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
 
                     {/* 7. Sale Note (Ngay sau cột Status để Sales ghi chú nhanh + mở Timeline) */}
                     <td
+                      style={getCellPinProps('latestNote', stickyBg).style}
                       onDoubleClick={() => onSelectLead?.(lead)}
                       title="Nhấp đúp hoặc bấm icon cây bút để mở Timeline Note"
-                      className="px-3 py-2 border-r border-slate-200/80 text-slate-700 cursor-pointer hover:bg-sky-50/70"
+                      className={`${getCellPinProps('latestNote', stickyBg).pinClass} px-3 py-2 text-slate-700 cursor-pointer hover:bg-sky-50/70`}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="truncate max-w-[185px] text-xs">
@@ -729,8 +766,10 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
 
                     {/* 8. Next Call Date */}
                     <td
-                      className={`px-2 py-2 border-r border-slate-200/80 whitespace-nowrap ${isDueHighlight ? 'bg-amber-50 font-bold text-amber-900' : ''
-                        }`}
+                      style={getCellPinProps('nextCallDate', stickyBg).style}
+                      className={`${getCellPinProps('nextCallDate', stickyBg).pinClass} px-2 py-2 whitespace-nowrap ${
+                        isDueHighlight ? 'bg-amber-50 font-bold text-amber-900' : ''
+                      }`}
                     >
                       <input
                         type="date"

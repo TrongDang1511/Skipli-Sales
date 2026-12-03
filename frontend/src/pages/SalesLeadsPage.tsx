@@ -7,12 +7,13 @@
  * ==============================================================================
  */
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Calendar } from 'lucide-react';
 import { LeadDataTable } from '../components/lead/LeadDataTable';
 import { LeadPowerWorkspace } from '../components/lead/LeadPowerWorkspace';
 import { ExcelImportModal } from '../components/lead/ExcelImportModal';
 import { PageHeader } from '../components/layout/AppShell';
+import { useSplitPaneWidth } from '../hooks/useSplitPaneWidth';
 import { Lead } from '../types/lead.types';
 
 export const SalesLeadsPage: React.FC = () => {
@@ -31,9 +32,7 @@ export const SalesLeadsPage: React.FC = () => {
   // State Power Calling Split View + Resizable Divider + Arrow Navigation
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
   const [visibleLeads, setVisibleLeads] = useState<Lead[]>([]);
-  const [leftWidthPercent, setLeftWidthPercent] = useState(60);
-  const splitContainerRef = useRef<HTMLDivElement | null>(null);
-  const isDraggingRef = useRef(false);
+  const { leftWidthPercent, splitContainerRef, startDragging } = useSplitPaneWidth(60);
 
   // Phím tắt mũi tên Lên/Xuống để chuyển nhanh giữa các Lead trong bảng trái
   useEffect(() => {
@@ -57,31 +56,6 @@ export const SalesLeadsPage: React.FC = () => {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [selectedLead, visibleLeads]);
-
-  // Xử lý kéo giãn thanh chia Split View (45% - 75%)
-  useEffect(() => {
-    const handleMouseMove = (e: MouseEvent) => {
-      if (!isDraggingRef.current || !splitContainerRef.current) return;
-      const rect = splitContainerRef.current.getBoundingClientRect();
-      const rawPercent = ((e.clientX - rect.left) / rect.width) * 100;
-      const clamped = Math.min(75, Math.max(45, rawPercent));
-      setLeftWidthPercent(clamped);
-    };
-
-    const handleMouseUp = () => {
-      if (isDraggingRef.current) {
-        isDraggingRef.current = false;
-        document.body.style.cursor = '';
-      }
-    };
-
-    window.addEventListener('mousemove', handleMouseMove);
-    window.addEventListener('mouseup', handleMouseUp);
-    return () => {
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mouseup', handleMouseUp);
-    };
-  }, []);
 
   return (
     <div className="flex-1 flex flex-col min-w-0">
@@ -124,10 +98,7 @@ export const SalesLeadsPage: React.FC = () => {
             <>
               {/* Thanh chia kéo giãn (chỉ hiện trên màn hình lớn) */}
               <div
-                onMouseDown={() => {
-                  isDraggingRef.current = true;
-                  document.body.style.cursor = 'col-resize';
-                }}
+                onMouseDown={startDragging}
                 className="hidden lg:flex w-3 self-stretch items-center justify-center cursor-col-resize group select-none shrink-0"
                 title="Kéo để điều chỉnh độ rộng bảng"
               >

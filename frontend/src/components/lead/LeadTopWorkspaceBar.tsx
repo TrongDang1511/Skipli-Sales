@@ -9,7 +9,10 @@ import {
   Globe,
   Share2,
   Eye,
+  Smartphone,
+  Pencil,
 } from 'lucide-react';
+import { LandlinePhoneIcon } from './PhoneActionCell';
 import { leadApi, extractApiErrorMessage } from '../../services/lead.api';
 import {
   Lead,
@@ -39,6 +42,7 @@ interface LeadTopWorkspaceBarProps {
     rawVal: string
   ) => Promise<void>;
   onStatusChange?: (lead: Lead, newStatus: LeadStatus) => Promise<void>;
+  onOpenTimeline?: (lead: Lead) => void;
 }
 
 const STATUS_OPTIONS: LeadStatus[] = [
@@ -59,6 +63,7 @@ export const LeadTopWorkspaceBar: React.FC<LeadTopWorkspaceBarProps> = ({
   onInlineUpdate,
   onInlinePhoneSave,
   onStatusChange,
+  onOpenTimeline,
 }) => {
   const toast = useToast();
   const restaurantInputRef = useRef<HTMLInputElement>(null);
@@ -322,16 +327,19 @@ export const LeadTopWorkspaceBar: React.FC<LeadTopWorkspaceBarProps> = ({
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
           <div className="bg-white rounded-lg px-2.5 py-1.5 border border-slate-200/80">
             <div className="text-[10px] font-bold text-slate-400">Hotline</div>
-            <div className="font-semibold text-sky-700">
-              {onInlinePhoneSave ? (
-                <EditableExcelCell
-                  value={viewingLead.hotline || ''}
-                  type="phone"
-                  onSave={(val) => onInlinePhoneSave(viewingLead, 'hotline', val)}
-                />
-              ) : (
-                <span className="truncate">{viewingLead.hotline || '—'}</span>
-              )}
+            <div className="font-semibold text-sky-700 flex items-center gap-1.5">
+              <LandlinePhoneIcon className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+              <div className="min-w-0 flex-1">
+                {onInlinePhoneSave ? (
+                  <EditableExcelCell
+                    value={viewingLead.hotline || ''}
+                    type="phone"
+                    onSave={(val) => onInlinePhoneSave(viewingLead, 'hotline', val)}
+                  />
+                ) : (
+                  <span className="truncate">{viewingLead.hotline || '—'}</span>
+                )}
+              </div>
             </div>
           </div>
 
@@ -425,16 +433,19 @@ export const LeadTopWorkspaceBar: React.FC<LeadTopWorkspaceBarProps> = ({
 
           <div className="bg-white rounded-lg px-2.5 py-1.5 border border-slate-200/80">
             <div className="text-[10px] font-bold text-slate-400">Owner Phone</div>
-            <div className="font-semibold text-sky-700">
-              {onInlinePhoneSave ? (
-                <EditableExcelCell
-                  value={viewingLead.ownerPhone || ''}
-                  type="phone"
-                  onSave={(val) => onInlinePhoneSave(viewingLead, 'ownerPhone', val)}
-                />
-              ) : (
-                <span className="truncate">{viewingLead.ownerPhone || '—'}</span>
-              )}
+            <div className="font-semibold text-sky-700 flex items-center gap-1.5">
+              <Smartphone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+              <div className="min-w-0 flex-1">
+                {onInlinePhoneSave ? (
+                  <EditableExcelCell
+                    value={viewingLead.ownerPhone || ''}
+                    type="phone"
+                    onSave={(val) => onInlinePhoneSave(viewingLead, 'ownerPhone', val)}
+                  />
+                ) : (
+                  <span className="truncate">{viewingLead.ownerPhone || '—'}</span>
+                )}
+              </div>
             </div>
           </div>
 
@@ -532,18 +543,32 @@ export const LeadTopWorkspaceBar: React.FC<LeadTopWorkspaceBarProps> = ({
             </div>
           </div>
 
-          <div className="bg-white rounded-lg px-2.5 py-1.5 border border-slate-200/80 lg:col-span-2">
-            <div className="text-[10px] font-bold text-slate-400">Sale Note mới nhất</div>
-            <div className="font-medium text-slate-800">
-              {onInlineUpdate ? (
-                <EditableExcelCell
-                  value={viewingLead.latestNote || ''}
-                  placeholder="Chưa có ghi chú"
-                  onSave={(val) => onInlineUpdate(viewingLead, { latestNote: val.trim() })}
-                />
-              ) : (
-                <span className="truncate">{viewingLead.latestNote || 'Chưa có ghi chú'}</span>
+          <div
+            onDoubleClick={() => onOpenTimeline?.(viewingLead)}
+            title={
+              onOpenTimeline
+                ? 'Nhấp đúp hoặc bấm icon cây bút để mở Timeline Note'
+                : undefined
+            }
+            className={`bg-white rounded-lg px-2.5 py-1.5 border border-slate-200/80 lg:col-span-2 ${
+              onOpenTimeline ? 'cursor-pointer hover:border-sky-300 hover:bg-sky-50/40 transition-colors' : ''
+            }`}
+          >
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-[10px] font-bold text-slate-400">Sale Note mới nhất</span>
+              {onOpenTimeline && (
+                <button
+                  type="button"
+                  onClick={() => onOpenTimeline(viewingLead)}
+                  title="Mở Timeline Note"
+                  className="text-slate-400 hover:text-sky-600 p-0.5 rounded cursor-pointer"
+                >
+                  <Pencil className="w-3 h-3" />
+                </button>
               )}
+            </div>
+            <div className="font-medium text-slate-800 truncate mt-0.5">
+              {viewingLead.latestNote || 'Nhấp đúp để thêm ghi chú & mở Timeline...'}
             </div>
           </div>
         </div>

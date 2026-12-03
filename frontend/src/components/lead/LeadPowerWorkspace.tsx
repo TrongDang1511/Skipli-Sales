@@ -11,7 +11,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import { getInitials } from '../../utils/string';
 import { formatReviewDisplay } from '../../utils/review';
 import {
-  Phone,
+  Smartphone,
+  Mail,
   Copy,
   Check,
   X,
@@ -24,6 +25,7 @@ import {
   MessageSquare,
   User,
 } from 'lucide-react';
+import { LandlinePhoneIcon } from './PhoneActionCell';
 import {
   Lead,
   LeadNote,
@@ -68,7 +70,7 @@ export const LeadPowerWorkspace: React.FC<LeadPowerWorkspaceProps> = ({
 
   const [notes, setNotes] = useState<LeadNote[]>([]);
   const [isLoadingNotes, setIsLoadingNotes] = useState(false);
-  const [copiedPhone, setCopiedPhone] = useState(false);
+  const [copiedTarget, setCopiedTarget] = useState<'hotline' | 'owner' | null>(null);
 
   // Form ghi chú nhanh
   const [callResult, setCallResult] = useState<CallResultType>('ANSWERED');
@@ -110,10 +112,12 @@ export const LeadPowerWorkspace: React.FC<LeadPowerWorkspaceProps> = ({
     timelineEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [notes.length]);
 
-  const handleCopyHotline = () => {
-    navigator.clipboard.writeText(lead.hotline || lead.cleanPhone);
-    setCopiedPhone(true);
-    setTimeout(() => setCopiedPhone(false), 1500);
+  const handleCopyPhone = (target: 'hotline' | 'owner', phoneText: string) => {
+    if (!phoneText) return;
+    navigator.clipboard.writeText(phoneText);
+    setCopiedTarget(target);
+    toast.success(`Đã copy ${target === 'hotline' ? 'Hotline' : 'SĐT chủ quán'}: ${phoneText}`);
+    setTimeout(() => setCopiedTarget(null), 1500);
   };
 
   // Gửi ghi chú với Optimistic UI (cập nhật tức thì <10ms, rollback nếu API báo lỗi)
@@ -208,8 +212,7 @@ export const LeadPowerWorkspace: React.FC<LeadPowerWorkspaceProps> = ({
             <p className="text-[11px] text-slate-500 flex items-center gap-1 flex-wrap">
               <MapPin className="w-3 h-3 text-slate-400 shrink-0" />
               <span className="truncate">
-                Bang {lead.state}
-                {lead.ownerName ? ` • Chủ quán: ${lead.ownerName}` : ''}
+                {lead.address ? `${lead.address}, ` : ''}Bang {lead.state}
                 {lead.posSystem ? ` • POS: ${lead.posSystem}` : ''}
                 {(typeof lead.reviewCount === 'number' || typeof lead.reviewRating === 'number')
                   ? ` • ${formatReviewDisplay(lead.reviewRating, lead.reviewCount)} reviews${lead.reviewUpdatedAt ? ` (${lead.reviewUpdatedAt})` : ''}`
@@ -232,18 +235,19 @@ export const LeadPowerWorkspace: React.FC<LeadPowerWorkspaceProps> = ({
           )}
         </div>
 
-        {/* Hotline 1-Click Copy + Link Maps/FB + Call Count */}
+        {/* Hotline Bàn 1-Click Copy + Link Maps/FB */}
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <Button
             type="button"
             variant="outline"
             size="sm"
-            onClick={handleCopyHotline}
+            onClick={() => handleCopyPhone('hotline', lead.hotline || lead.cleanPhone)}
+            title="SĐT bàn nhà hàng (Click để copy)"
             className="h-8 px-3 rounded-xl bg-white border-slate-200 text-xs font-mono font-bold text-slate-800 hover:border-sky-400 hover:bg-sky-50/40 gap-2 shadow-2xs"
           >
-            <Phone className="w-3.5 h-3.5 text-sky-600" />
+            <LandlinePhoneIcon className="w-3.5 h-3.5 text-slate-500" />
             <span>{lead.hotline || lead.cleanPhone}</span>
-            {copiedPhone ? (
+            {copiedTarget === 'hotline' ? (
               <Check className="w-3.5 h-3.5 text-emerald-600" />
             ) : (
               <Copy className="w-3.5 h-3.5 text-slate-400" />
@@ -281,6 +285,44 @@ export const LeadPowerWorkspace: React.FC<LeadPowerWorkspaceProps> = ({
             </Badge>
           </div>
         </div>
+
+        {/* Thông tin Chủ quán (Owner) — Chỉ hiển thị các trường có dữ liệu */}
+        {(lead.ownerName || lead.ownerPhone || lead.ownerEmail) && (
+          <div className="rounded-xl bg-white border border-slate-200/80 px-3 py-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px]">
+            {lead.ownerName && (
+              <span className="inline-flex items-center gap-1 font-semibold text-slate-800">
+                <User className="w-3 h-3 text-slate-400 shrink-0" />
+                <span>{lead.ownerName}</span>
+              </span>
+            )}
+            {lead.ownerPhone && (
+              <button
+                type="button"
+                onClick={() => handleCopyPhone('owner', lead.ownerPhone!)}
+                title="SĐT di động chủ quán (Click để copy)"
+                className="inline-flex items-center gap-1 font-mono font-semibold text-slate-700 hover:text-sky-700 cursor-pointer"
+              >
+                <Smartphone className="w-3 h-3 text-slate-400 shrink-0" />
+                <span>{lead.ownerPhone}</span>
+                {copiedTarget === 'owner' ? (
+                  <Check className="w-3 h-3 text-emerald-600" />
+                ) : (
+                  <Copy className="w-3 h-3 text-slate-300" />
+                )}
+              </button>
+            )}
+            {lead.ownerEmail && (
+              <a
+                href={`mailto:${lead.ownerEmail}`}
+                className="inline-flex items-center gap-1 text-slate-600 hover:text-sky-700 hover:underline truncate max-w-full"
+                title="Gửi email tới chủ quán"
+              >
+                <Mail className="w-3 h-3 text-slate-400 shrink-0" />
+                <span className="truncate">{lead.ownerEmail}</span>
+              </a>
+            )}
+          </div>
+        )}
       </div>
 
       <Separator className="bg-slate-200/70" />

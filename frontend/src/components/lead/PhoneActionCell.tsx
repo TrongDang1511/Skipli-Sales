@@ -3,7 +3,7 @@ import { Smartphone, Copy, Check } from 'lucide-react';
 import { EditableExcelCell } from './EditableExcelCell';
 
 // Icon Điện thoại bàn đơn sắc, đơn giản để phân biệt với Di động
-const LandlinePhoneIcon: React.FC<{ className?: string }> = ({ className = 'w-3.5 h-3.5' }) => (
+export const LandlinePhoneIcon: React.FC<{ className?: string }> = ({ className = 'w-3.5 h-3.5' }) => (
   <svg
     viewBox="0 0 24 24"
     fill="none"
