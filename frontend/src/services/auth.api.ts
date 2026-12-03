@@ -6,7 +6,6 @@ export interface UserProfile {
   fullName: string;
   username?: string;
   role: 'ADMIN' | 'SALES';
-  salesPrefix: string;
   isActive: boolean;
   createdAt: string;
   updatedAt?: string;
@@ -83,7 +82,6 @@ export const authApi = {
   inviteUser: async (data: {
     email: string;
     fullName: string;
-    salesPrefix: string;
     mode: 'invite' | 'direct';
     directPassword?: string;
   }) => {
@@ -100,7 +98,7 @@ export const authApi = {
   // 8.1 Cập nhật thông tin hồ sơ nhân viên (PATCH /api/users/:id)
   updateUser: async (
     userId: string,
-    data: { fullName?: string; salesPrefix?: string }
+    data: { fullName?: string }
   ) => {
     const res = await api.patch(`/users/${userId}`, data);
     return res.data;

@@ -8,11 +8,11 @@
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { LeadIdBadge } from './LeadIdBadge';
 import {
   Search,
   Trash2,
   RefreshCw,
-  Plus,
   Loader2,
   Users,
   CheckSquare,
@@ -501,7 +501,7 @@ export const AdminLeadDataTable: React.FC<AdminLeadDataTableProps> = ({
             <option value="UNASSIGNED">Chưa phân công</option>
             {salesList.map((s) => (
               <option key={s.id} value={s.id}>
-                [{s.salesPrefix}] {s.fullName}
+                {s.fullName}
               </option>
             ))}
           </select>
@@ -551,14 +551,6 @@ export const AdminLeadDataTable: React.FC<AdminLeadDataTableProps> = ({
             <span>Xuất Excel</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => setTopBarMode((prev) => (prev === 'create' ? 'closed' : 'create'))}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#071E3D] hover:bg-[#0B2A52] text-white text-xs font-bold shadow-xs cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5 text-sky-300" />
-            <span>{topBarMode === 'create' ? 'Đóng Form Thêm' : 'Thêm Lead Mới'}</span>
-          </button>
         </div>
       </div>
 
@@ -595,7 +587,7 @@ export const AdminLeadDataTable: React.FC<AdminLeadDataTableProps> = ({
               <option value="">-- Chọn Sales bàn giao --</option>
               {salesList.map((s) => (
                 <option key={s.id} value={s.id}>
-                  [{s.salesPrefix}] {s.fullName}
+                  {s.fullName}
                 </option>
               ))}
             </select>
@@ -1057,8 +1049,8 @@ export const AdminLeadDataTable: React.FC<AdminLeadDataTableProps> = ({
                       />
                     </td>
 
-                    <td className="px-3 py-2 border-r border-slate-200/80 font-mono font-bold text-slate-700 whitespace-nowrap">
-                      {lead.leadCustomId}
+                    <td className="px-3 py-2 border-r border-slate-200/80 whitespace-nowrap">
+                      <LeadIdBadge leadCustomId={lead.leadCustomId} />
                     </td>
 
                     <td className="px-2.5 py-2 border-r border-slate-200/80 font-mono text-slate-500 whitespace-nowrap">
@@ -1069,7 +1061,6 @@ export const AdminLeadDataTable: React.FC<AdminLeadDataTableProps> = ({
                       <AdminAssignDropdown
                         currentAssignedId={lead.assignedTo}
                         currentAssignedName={lead.assignedName}
-                        currentPrefix={lead.assignedPrefix}
                         salesList={salesList}
                         onSelectSales={async (targetSalesId) => {
                           try {

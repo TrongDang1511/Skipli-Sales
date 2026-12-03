@@ -8,8 +8,7 @@
  */
 
 import React, { useState, useEffect, useRef } from 'react';
-import { Calendar, UserCheck } from 'lucide-react';
-import { useAuth } from '../contexts/AuthContext';
+import { Calendar } from 'lucide-react';
 import { LeadDataTable } from '../components/lead/LeadDataTable';
 import { LeadPowerWorkspace } from '../components/lead/LeadPowerWorkspace';
 import { ExcelImportModal } from '../components/lead/ExcelImportModal';
@@ -17,8 +16,6 @@ import { PageHeader } from '../components/layout/AppShell';
 import { Lead } from '../types/lead.types';
 
 export const SalesLeadsPage: React.FC = () => {
-  const { user } = useAuth();
-
   // Định dạng ngày hôm nay theo tiếng Việt chuẩn (VD: "Thứ Hai, 23/11/2026")
   const rawFormatted = new Intl.DateTimeFormat('vi-VN', {
     weekday: 'long',
@@ -92,17 +89,10 @@ export const SalesLeadsPage: React.FC = () => {
         breadcrumbs={['Bàn Làm Việc', 'Tiếp Cận Nhà Hàng', 'Leads Của Tôi']}
         title="Leads Của Tôi"
         actions={
-          <>
-            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#071E3D]/5 border border-[#071E3D]/15 text-xs text-[#071E3D] font-mono font-bold">
-              <UserCheck className="w-3.5 h-3.5 text-sky-600" />
-              <span>Prefix: {user?.salesPrefix || '--'}</span>
-            </div>
-
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-xs text-slate-700 font-medium">
-              <Calendar className="w-3.5 h-3.5 text-slate-400" />
-              <span>{displayDate}</span>
-            </div>
-          </>
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-xs text-slate-700 font-medium">
+            <Calendar className="w-3.5 h-3.5 text-slate-400" />
+            <span>{displayDate}</span>
+          </div>
         }
       />
 

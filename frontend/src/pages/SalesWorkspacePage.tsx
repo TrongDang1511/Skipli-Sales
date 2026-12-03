@@ -21,7 +21,6 @@ import {
 } from 'recharts';
 import {
   Loader2,
-  UserCheck,
   ArrowRight,
   Pencil,
   Phone,
@@ -44,7 +43,6 @@ import {
   type ChartConfig,
 } from '@/components/ui/chart';
 import { getLocalDateString } from '@/lib/utils';
-import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 import { leadApi, extractApiErrorMessage } from '../services/lead.api';
 import {
@@ -75,7 +73,6 @@ const statusChartConfig: ChartConfig = {
 };
 
 export const SalesWorkspacePage: React.FC = () => {
-  const { user } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
   const today = getLocalDateString();
@@ -108,19 +105,12 @@ export const SalesWorkspacePage: React.FC = () => {
         title="Nhịp Gọi & Mục Tiêu Hôm Nay"
         subtitle="Ưu tiên xử lý các lịch hẹn quá hạn và danh sách gọi mới trong ngày"
         actions={
-          <>
-            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#071E3D]/5 border border-[#071E3D]/15 text-xs text-[#071E3D] font-mono font-bold">
-              <UserCheck className="w-3.5 h-3.5 text-sky-600" />
-              <span>Prefix: {user?.salesPrefix || '--'}</span>
-            </div>
-
-            <PeriodFilterBar
-              period={period}
-              onPeriodChange={setPeriod}
-              onRefresh={loadDashboard}
-              isLoading={isLoading}
-            />
-          </>
+          <PeriodFilterBar
+            period={period}
+            onPeriodChange={setPeriod}
+            onRefresh={loadDashboard}
+            isLoading={isLoading}
+          />
         }
       />
 

@@ -8,6 +8,7 @@
  */
 
 import React, { useState, useEffect, useRef } from 'react';
+import { getInitials } from '../../utils/string';
 import {
   Phone,
   Copy,
@@ -125,7 +126,6 @@ export const LeadPowerWorkspace: React.FC<LeadPowerWorkspaceProps> = ({
       leadId: lead.id,
       authorId: user?.id || '',
       authorName: user?.fullName || 'Tôi',
-      authorPrefix: user?.salesPrefix || 'SR',
       callResult,
       content: trimmed,
       nextCallDate: nextCallDate || null,
@@ -309,7 +309,7 @@ export const LeadPowerWorkspace: React.FC<LeadPowerWorkspaceProps> = ({
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <div className="flex items-center gap-1.5 min-w-0">
                       <span className="w-6 h-6 rounded-full bg-slate-900 text-white text-[10px] font-bold flex items-center justify-center shrink-0">
-                        {note.authorPrefix}
+                        {getInitials(note.authorName, 'SR')}
                       </span>
                       <span className="text-xs font-bold text-slate-800 truncate">
                         {note.authorName}

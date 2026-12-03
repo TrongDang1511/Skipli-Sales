@@ -3,7 +3,6 @@ import {
   X,
   User,
   Mail,
-  Tag,
   KeyRound,
   AtSign,
   UserPlus,
@@ -14,6 +13,7 @@ import {
 } from 'lucide-react';
 import { authApi, UserProfile } from '../../services/auth.api';
 import { useToast } from '../../contexts/ToastContext';
+import { getInitials } from '../../utils/string';
 
 interface UserManagementModalProps {
   isOpen: boolean;
@@ -30,7 +30,6 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
-  const [salesPrefix, setSalesPrefix] = useState('');
   const [username, setUsername] = useState('');
   const [directPassword, setDirectPassword] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -46,7 +45,6 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
     try {
       const cleanEmail = email.trim().toLowerCase();
       const cleanFullName = fullName.trim();
-      const cleanPrefix = salesPrefix.toUpperCase().trim();
       const hasDirectCredentials = directPassword.trim().length > 0;
 
       // TỰ ĐỘNG CHỌN PHƯƠNG THỨC BÀN GIAO THEO DỮ LIỆU ĐẦU VÀO
@@ -57,13 +55,11 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
       const payload: {
         email: string;
         fullName: string;
-        salesPrefix: string;
         mode: 'invite' | 'direct';
         directPassword?: string;
       } = {
         email: cleanEmail,
         fullName: cleanFullName,
-        salesPrefix: cleanPrefix,
         mode,
       };
 
@@ -87,7 +83,6 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
       // Reset form
       setFullName('');
       setEmail('');
-      setSalesPrefix('');
       setUsername('');
       setDirectPassword('');
       onClose();
@@ -190,25 +185,6 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
                     />
                   </div>
                 </div>
-
-                {/* Tiền tố Sales Prefix */}
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Mã Tiền Tố Prefix (2-3 ký tự) <span className="text-rose-500">*</span>
-                  </label>
-                  <div className="relative">
-                    <Tag className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="text"
-                      value={salesPrefix}
-                      onChange={(e) => setSalesPrefix(e.target.value.toUpperCase())}
-                      placeholder="VD: TR"
-                      maxLength={4}
-                      required
-                      className="w-full pl-10 pr-4 py-2 bg-white border border-slate-200 rounded-xl text-xs font-mono font-bold uppercase text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all shadow-2xs"
-                    />
-                  </div>
-                </div>
               </div>
             </div>
 
@@ -285,7 +261,7 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
 
               <div className="p-4 rounded-xl bg-white border border-slate-200/80 shadow-2xs flex items-center gap-3">
                 <div className="w-12 h-12 rounded-2xl bg-sky-50 border border-sky-200 text-sky-700 font-black text-sm flex items-center justify-center shrink-0">
-                  {salesPrefix.trim() || 'TR'}
+                  {getInitials(fullName, 'SR')}
                 </div>
                 <div className="min-w-0">
                   <div className="font-bold text-slate-900 text-xs truncate">
@@ -297,9 +273,6 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
                   <div className="flex items-center gap-1.5 mt-1">
                     <span className="px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200 text-[10px] font-bold">
                       SALES
-                    </span>
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
-                      Tiền tố: {salesPrefix.trim() || 'TR'}
                     </span>
                   </div>
                 </div>
@@ -316,8 +289,8 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
                 <div className="flex items-start gap-2">
                   <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                   <span>
-                    <strong>Tiền tố Leads:</strong> Tự động gán mã định danh khi gọi AI (VD: Lead{' '}
-                    {salesPrefix || 'TR'}_001).
+                    <strong>Mã Lead tự động:</strong> Hệ thống tự đánh mã theo nguồn tạo (IN-xxxx
+                    nhập tay, AI-xxxx do AI quét), không trùng lặp.
                   </span>
                 </div>
 

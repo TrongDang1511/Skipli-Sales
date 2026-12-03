@@ -59,7 +59,8 @@ export const SCHEDULE_FILTER_OPTIONS: Array<{ value: LeadScheduleFilter; label: 
 // 3. THỰC THỂ LEAD ĐẦY ĐỦ PHÍA FRONTEND (ĐỒNG BỘ 100% VỚI FIRESTORE MODEL)
 export interface Lead {
   id: string;                       // Document UID của Firestore
-  leadCustomId: string;             // Mã cá nhân tịnh tiến (VD: TR-1001, SH-1001)
+  leadCustomId: string;             // Mã theo nguồn nhập (VD: IN-1001, AI-1001)
+  source?: 'IN' | 'AI';             // Nguồn tạo Lead: IN (nhập tay/Excel) | AI (AI quét)
   restaurantName: string;           // Business Name
   address?: string;                 // Địa chỉ quán (số nhà, tên đường)
   state: string;                    // Mã bang 2 chữ cái viết hoa (VD: VA, CA, TX)
@@ -75,7 +76,6 @@ export interface Lead {
   reviewCount?: number;             // Số lượng review Google (Mặc định: 0)
   status: LeadStatus;               // 1 trong 7 trạng thái  
   assignedTo: string;               // User ID của Sales phụ trách
-  assignedPrefix: string;           // Tiền tố Sales (TR, SH, TC...)
   assignedName: string;             // Tên hiển thị của Sales phụ trách
   latestNote: string;               // Ghi chú mới nhất
   callCount: number;                // Tổng số cuộc gọi đã thực hiện
@@ -172,7 +172,7 @@ export interface LeadNote {
   leadId: string;
   authorId: string;
   authorName: string;
-  authorPrefix: string;
+  authorPrefix?: string;
   callResult: CallResultType;
   content: string;
   nextCallDate?: string | null;
@@ -253,7 +253,6 @@ export interface AdminDashboardResponse {
   }>;
   salesPerformance: Array<{
     salesId: string;
-    salesPrefix: string;
     fullName: string;
     displayLabel: string;
     calls: number;
@@ -281,7 +280,6 @@ export interface AdminDashboardResponse {
       restaurantName: string;
       status: LeadStatus;
       assignedName: string;
-      assignedPrefix: string;
       nextCallDate: string | null;
       lastCallDate: string | null;
     }>;

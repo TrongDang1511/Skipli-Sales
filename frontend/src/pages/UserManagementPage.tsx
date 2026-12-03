@@ -18,6 +18,7 @@ import { authApi, UserProfile } from '../services/auth.api';
 import { UserManagementModal } from '../components/user/UserManagementModal';
 import { UserDetailModal } from '../components/user/UserDetailModal';
 import { PageHeader } from '../components/layout/AppShell';
+import { getInitials } from '../utils/string';
 
 export const UserManagementPage: React.FC = () => {
   const { user } = useAuth();
@@ -109,7 +110,6 @@ export const UserManagementPage: React.FC = () => {
     const matchesSearch =
       u.fullName.toLowerCase().includes(searchTerm.toLowerCase()) ||
       u.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      u.salesPrefix.toLowerCase().includes(searchTerm.toLowerCase()) ||
       (u.username && u.username.toLowerCase().includes(searchTerm.toLowerCase()));
 
     if (statusFilter === 'ACTIVE') return matchesSearch && u.isActive;
@@ -144,7 +144,7 @@ export const UserManagementPage: React.FC = () => {
 
             {/* Avatar Mini Admin */}
             <div className="w-8 h-8 rounded-full bg-[#071E3D] text-white font-bold text-xs flex items-center justify-center border border-slate-200 shadow-2xs">
-              {user?.salesPrefix || 'AD'}
+              {getInitials(user?.fullName, 'AD')}
             </div>
           </>
         }
@@ -280,7 +280,7 @@ export const UserManagementPage: React.FC = () => {
                                 : 'bg-sky-50 text-sky-700 border-sky-200'
                             }`}
                           >
-                            {item.salesPrefix}
+                            {getInitials(item.fullName, isAdmin ? 'AD' : 'SR')}
                           </div>
                           <span
                             className={`w-3 h-3 rounded-full absolute -bottom-0.5 -right-0.5 ring-2 ring-white ${
@@ -397,19 +397,9 @@ export const UserManagementPage: React.FC = () => {
                       )}
                     </div>
 
-                    {/* Cụm 3 Khối Chỉ Số Thực Tế (Style Hình 2: Listings | Sales | Revenue) */}
-                    <div className="grid grid-cols-3 gap-2 py-3 px-3 rounded-xl bg-[#FAF8F5] border border-slate-100 text-center">
-                      {/* Cột 1: Mã tiền tố */}
-                      <div className="border-r border-slate-200/60 pr-1">
-                        <div className="text-xs font-mono font-black text-slate-900 tracking-tight">
-                          {item.salesPrefix}
-                        </div>
-                        <div className="text-[10px] text-slate-400 font-semibold uppercase mt-0.5">
-                          Tiền Tố Lead
-                        </div>
-                      </div>
-
-                      {/* Cột 2: Username */}
+                    {/* Cụm 2 Khối Chỉ Số Thực Tế */}
+                    <div className="grid grid-cols-2 gap-2 py-3 px-3 rounded-xl bg-[#FAF8F5] border border-slate-100 text-center">
+                      {/* Cột 1: Username */}
                       <div className="border-r border-slate-200/60 px-1 min-w-0">
                         <div className="text-xs font-bold text-slate-800 truncate">
                           {item.username || 'Qua Email'}
@@ -466,7 +456,6 @@ export const UserManagementPage: React.FC = () => {
                   <tr>
                     <th className="py-3.5 px-6">Nhân Viên</th>
                     <th className="py-3.5 px-6">Vai Trò</th>
-                    <th className="py-3.5 px-6">Mã Tiền Tố Prefix</th>
                     <th className="py-3.5 px-6">Trạng Thái</th>
                     <th className="py-3.5 px-6">Ngày Tạo</th>
                     <th className="py-3.5 px-6 text-right">Thao Tác</th>
@@ -475,14 +464,14 @@ export const UserManagementPage: React.FC = () => {
                 <tbody className="divide-y divide-slate-100">
                   {isLoadingUsers ? (
                     <tr>
-                      <td colSpan={6} className="py-12 text-center text-slate-400 text-xs">
+                      <td colSpan={5} className="py-12 text-center text-slate-400 text-xs">
                         <div className="w-5 h-5 border-2 border-sky-600 border-t-transparent rounded-full animate-spin mx-auto mb-2" />
                         Đang tải danh sách nhân viên từ Firestore...
                       </td>
                     </tr>
                   ) : filteredUsers.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="py-8 text-center text-slate-400 text-xs">
+                      <td colSpan={5} className="py-8 text-center text-slate-400 text-xs">
                         Không tìm thấy nhân viên nào phù hợp với từ khóa "{searchTerm}".
                       </td>
                     </tr>
@@ -497,7 +486,7 @@ export const UserManagementPage: React.FC = () => {
                                 : 'bg-sky-50 border-sky-200 text-sky-700'
                             }`}
                           >
-                            {item.salesPrefix}
+                            {getInitials(item.fullName, item.role === 'ADMIN' ? 'AD' : 'SR')}
                           </div>
                           <div className="min-w-0">
                             <div className="font-bold text-slate-900 truncate">{item.fullName}</div>
@@ -514,12 +503,6 @@ export const UserManagementPage: React.FC = () => {
                             }`}
                           >
                             {item.role}
-                          </span>
-                        </td>
-
-                        <td className="py-3.5 px-6">
-                          <span className="px-2 py-0.5 rounded-lg font-mono font-bold text-xs bg-slate-100 text-slate-800 border border-slate-200">
-                            {item.salesPrefix}
                           </span>
                         </td>
 

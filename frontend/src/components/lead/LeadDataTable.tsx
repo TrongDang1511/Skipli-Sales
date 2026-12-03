@@ -8,11 +8,11 @@
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { LeadIdBadge } from './LeadIdBadge';
 import {
   Search,
   Trash2,
   RefreshCw,
-  Plus,
   Loader2,
   Globe,
   Share2,
@@ -484,14 +484,6 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
             <span>Xuất Excel</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => setTopBarMode((prev) => (prev === 'create' ? 'closed' : 'create'))}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#071E3D] hover:bg-[#0B2A52] text-white text-xs font-bold shadow-xs cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5 text-sky-300" />
-            <span>{topBarMode === 'create' ? 'Đóng Form Thêm' : 'Thêm Lead Mới'}</span>
-          </button>
         </div>
       </div>
 
@@ -930,8 +922,8 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
                     </td>
 
                     {/* 18. Lead ID */}
-                    <td className="px-3 py-2 border-r border-slate-200/80 font-mono font-bold text-slate-700 whitespace-nowrap">
-                      {lead.leadCustomId}
+                    <td className="px-3 py-2 border-r border-slate-200/80 whitespace-nowrap">
+                      <LeadIdBadge leadCustomId={lead.leadCustomId} />
                     </td>
 
                     {/* 19. Created Date */}
