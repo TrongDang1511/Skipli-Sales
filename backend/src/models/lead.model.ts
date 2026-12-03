@@ -21,6 +21,7 @@ export interface Lead {
   id: string;                      // Document UID ngẫu nhiên trong Firestore
   leadCustomId: string;            // Mã định danh hiển thị thân thiện (VD: "TR-1001", "LD-1001")
   restaurantName: string;          // Tên thương mại của nhà hàng, quán ăn (Bắt buộc)
+  address?: string;                // Địa chỉ số nhà, tên đường của quán ăn (Tùy chọn)
   state: string;                   // Mã 2 ký tự bang tại Mỹ viết hoa (VD: "VA", "CA", "TX") (Bắt buộc)
   hotline: string;                 // Số điện thoại chính của nhà hàng hiển thị định dạng chuẩn (Bắt buộc)
   cleanPhone: string;              // 10 chữ số phẳng (VD: "8046768299") được đánh Index chống trùng 20ms

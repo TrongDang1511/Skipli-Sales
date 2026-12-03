@@ -24,7 +24,8 @@ export const CreateLeadRequestSchema = z.object({
     .min(10, 'Số điện thoại phải có ít nhất 10 chữ số!')
     .trim(),
 
-  // CÁC TRƯỜNG TÙY CHỌN (OPTIONAL - KHỚP 100% KHUNG NHẬP LIỆU HÌNH 1)
+  // CÁC TRƯỜNG TÙY CHỌN (OPTIONAL)
+  address: z.string().optional().default(''),
   ownerName: z.string().optional().default(''),
   ownerPhone: z.string().optional().default(''),
   ownerEmail: z

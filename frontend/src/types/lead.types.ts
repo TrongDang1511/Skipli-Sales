@@ -61,6 +61,7 @@ export interface Lead {
   id: string;                       // Document UID của Firestore
   leadCustomId: string;             // Mã cá nhân tịnh tiến (VD: TR-1001, SH-1001)
   restaurantName: string;           // Business Name
+  address?: string;                 // Địa chỉ quán (số nhà, tên đường)
   state: string;                    // Mã bang 2 chữ cái viết hoa (VD: VA, CA, TX)
   hotline: string;                  // Số điện thoại chính quán (định dạng hiển thị)
   cleanPhone: string;               // 10 chữ số phẳng để index & tìm kiếm
@@ -93,6 +94,7 @@ export interface CreateLeadInput {
   restaurantName: string;           // 🔴 Bắt buộc
   state: string;                    // 🔴 Bắt buộc (Mã 2 ký tự)
   hotline: string;                  // 🔴 Bắt buộc (Định dạng US Phone)
+  address?: string;                 // ⚪ Tùy chọn
   ownerName?: string;               // ⚪ Tùy chọn
   ownerPhone?: string;              // ⚪ Tùy chọn
   ownerEmail?: string;              // ⚪ Tùy chọn
