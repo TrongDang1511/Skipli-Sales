@@ -35,7 +35,9 @@ export interface Lead {
   googleMapsUrl?: string;          // Đường dẫn định vị Google Maps để xem hình ảnh, vị trí quán (Tùy chọn)
   facebookUrl?: string;            // Đường dẫn Fanpage Facebook của nhà hàng (Tùy chọn)
   posSystem?: string;              // Hệ thống POS / đặt hàng đang sử dụng (Mặc định: "Checking...")
+  reviewRating?: number | null;    // Điểm sao trung bình chuẩn Mỹ 0.0 - 5.0 (VD: 4.7)
   reviewCount?: number;            // Số lượng đánh giá trên Google (Mặc định: 0)
+  reviewUpdatedAt?: string | null; // Ngày nhập/cập nhật lượng review gần nhất (YYYY-MM-DD)
   status: LeadStatus;              // Trạng thái hiện tại trong   bán hàng (7 trạng thái)
   assignedTo: string;              // UID của tài khoản Sales phụ trách lead này
   assignedName: string;            // Họ và tên hiển thị của Sales phụ trách (VD: "Trọng", "Tuấn")

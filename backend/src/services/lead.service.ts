@@ -33,6 +33,16 @@ export class LeadService {
     this.userRepo = new UserRepository();
   }
 
+  private resolveInitialReviewUpdatedAt(
+    dto: { reviewCount?: number; reviewRating?: number | null; reviewUpdatedAt?: string | null },
+    todayStr: string
+  ): string | null {
+    if (dto.reviewUpdatedAt) return dto.reviewUpdatedAt;
+    const hasReviewData =
+      (dto.reviewCount ?? 0) > 0 || (dto.reviewRating !== null && dto.reviewRating !== undefined);
+    return hasReviewData ? todayStr : null;
+  }
+
   /**
    * HÀM TIỆN ÍCH: CHUẨN HÓA SỐ ĐIỆN THOẠI THÀNH 10 CHỮ SỐ PHẲNG
    * Ví dụ: "+1 (804) 676-8299" -> "8046768299"
@@ -164,7 +174,9 @@ export class LeadService {
       googleMapsUrl: dto.googleMapsUrl || '',
       facebookUrl: dto.facebookUrl || '',
       posSystem: dto.posSystem?.trim() || 'Checking...',
+      reviewRating: dto.reviewRating ?? null,
       reviewCount: dto.reviewCount ?? 0,
+      reviewUpdatedAt: this.resolveInitialReviewUpdatedAt(dto, now.slice(0, 10)),
       status: dto.status || 'NEW',
       assignedTo: isAdminCreator ? '' : currentUser.id,
       assignedName: isAdminCreator ? 'Chưa phân công' : currentUser.fullName,
@@ -327,7 +339,9 @@ export class LeadService {
       googleMapsUrl: entry.dto.googleMapsUrl || '',
       facebookUrl: entry.dto.facebookUrl || '',
       posSystem: entry.dto.posSystem?.trim() || 'Checking...',
+      reviewRating: entry.dto.reviewRating ?? null,
       reviewCount: entry.dto.reviewCount ?? 0,
+      reviewUpdatedAt: this.resolveInitialReviewUpdatedAt(entry.dto, now.slice(0, 10)),
       status: entry.dto.status || 'NEW',
       // Sales import -> tự gán cho chính Sales; Admin import -> mặc định Chưa phân công
       assignedTo: isAdmin ? '' : currentUser.id,
@@ -519,6 +533,16 @@ export class LeadService {
     // Ghi nhận mốc thời gian chuyển status để xếp các lead mới chuyển lên đầu Sheet (Follow-Up / Closed)
     if (dto.status && dto.status !== lead.status) {
       updates.statusUpdatedAt = new Date().toISOString();
+    }
+
+    // Tự động ghi ngày cập nhật review khi reviewCount hoặc reviewRating thay đổi
+    const isReviewChanged =
+      (dto.reviewCount !== undefined && dto.reviewCount !== (lead.reviewCount ?? 0)) ||
+      (dto.reviewRating !== undefined && dto.reviewRating !== (lead.reviewRating ?? null));
+    if (dto.reviewUpdatedAt !== undefined) {
+      updates.reviewUpdatedAt = dto.reviewUpdatedAt || null;
+    } else if (isReviewChanged) {
+      updates.reviewUpdatedAt = new Date().toISOString().slice(0, 10);
     }
 
     const updated = await this.leadRepo.update(id, updates);

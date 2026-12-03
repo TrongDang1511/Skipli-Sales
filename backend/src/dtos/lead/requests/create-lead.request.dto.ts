@@ -48,7 +48,26 @@ export const CreateLeadRequestSchema = z.object({
     .optional()
     .default('NEW'),
   posSystem: z.string().optional().default('Checking...'),
+  reviewRating: z
+    .union([z.number(), z.string(), z.null()])
+    .optional()
+    .transform((val) => {
+      if (val === undefined || val === null || val === '') return null;
+      const normalized = typeof val === 'string' ? val.replace(',', '.').trim() : val;
+      const num = Number(normalized);
+      if (Number.isNaN(num)) return NaN;
+      return Math.round(num * 10) / 10;
+    })
+    .refine((val) => val === null || (!Number.isNaN(val) && val >= 0 && val <= 5), {
+      message: 'Điểm sao review phải nằm trong khoảng từ 0.0 đến 5.0!',
+    }),
   reviewCount: z.coerce.number().int().min(0, 'Review # không được âm!').optional().default(0),
+  reviewUpdatedAt: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Ngày cập nhật review phải theo định dạng YYYY-MM-DD!')
+    .nullable()
+    .optional()
+    .or(z.literal('')),
   saleNote: z.string().optional().default(''),
   aiEvaluation: z.string().optional().default(''),
   // Nguồn tạo Lead: mặc định 'IN' cho thao tác nhập tay/Excel; luồng AI truyền 'AI'
