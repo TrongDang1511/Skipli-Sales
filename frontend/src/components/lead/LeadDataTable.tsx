@@ -10,8 +10,6 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   Search,
-  Copy,
-  Check,
   Trash2,
   RefreshCw,
   Plus,
@@ -40,7 +38,10 @@ import {
 import { useToast } from '../../contexts/ToastContext';
 import { LeadSheetTabs } from './LeadSheetTabs';
 import { EditableExcelCell } from './EditableExcelCell';
-import { formatUsPhoneNumber } from './QuickAddLeadModal';
+import { PhoneActionCell } from './PhoneActionCell';
+import { LeadTopWorkspaceBar, TopWorkspaceMode } from './LeadTopWorkspaceBar';
+import { formatUsPhoneNumber } from '../../utils/phone';
+import { useResizableColumns } from '../../hooks/useResizableColumns';
 import { WonDealModal } from './WonDealModal';
 import { LostReasonModal } from './LostReasonModal';
 import { getLocalDateString } from '@/lib/utils';
@@ -78,8 +79,64 @@ const EMPTY_COUNTS: LeadStatusCounts = {
   LOST: 0,
 };
 
+const SALES_PINNED_COLS = ['restaurantName', 'state', 'hotline', 'ownerName', 'ownerPhone', 'status'];
+
+const SALES_DEFAULT_COL_WIDTHS: Record<string, number> = {
+  restaurantName: 165,
+  state: 68,
+  hotline: 155,
+  ownerName: 115,
+  ownerPhone: 155,
+  status: 148,
+  latestNote: 230,
+  nextCallDate: 140,
+  callCount: 95,
+  lastCallDate: 140,
+  dealOrLost: 155,
+  posSystem: 125,
+  address: 185,
+  ownerEmail: 175,
+  googleMapsUrl: 135,
+  facebookUrl: 135,
+  reviewCount: 85,
+  aiEvaluation: 220,
+  leadCustomId: 90,
+  createdAt: 110,
+  actions: 56,
+};
+
+const SALES_TABLE_COLUMNS: Array<{
+  key: string;
+  label: string;
+  pinned?: boolean;
+  isLastPinned?: boolean;
+  center?: boolean;
+  resizable?: boolean;
+}> = [
+  { key: 'restaurantName', label: 'Business Name', pinned: true, resizable: true },
+  { key: 'state', label: 'State', pinned: true, resizable: true },
+  { key: 'hotline', label: 'Hotline', pinned: true, resizable: true },
+  { key: 'ownerName', label: 'Owner Name', pinned: true, resizable: true },
+  { key: 'ownerPhone', label: 'Owner Phone', pinned: true, resizable: true },
+  { key: 'status', label: 'Status', pinned: true, isLastPinned: true, resizable: true },
+  { key: 'latestNote', label: 'Sale Note', resizable: true },
+  { key: 'nextCallDate', label: 'Next Call Date', resizable: true },
+  { key: 'callCount', label: 'Call #', center: true, resizable: true },
+  { key: 'lastCallDate', label: 'Last Call Date', resizable: true },
+  { key: 'dealOrLost', label: 'Deal Value / Lý do Lost', resizable: true },
+  { key: 'posSystem', label: 'POS / System', resizable: true },
+  { key: 'address', label: 'Address', resizable: true },
+  { key: 'ownerEmail', label: 'Email', resizable: true },
+  { key: 'googleMapsUrl', label: 'Google Maps', resizable: true },
+  { key: 'facebookUrl', label: 'Facebook', resizable: true },
+  { key: 'reviewCount', label: 'Review #', center: true, resizable: true },
+  { key: 'aiEvaluation', label: 'AI Evaluation / Research Note', resizable: true },
+  { key: 'leadCustomId', label: 'Lead ID', resizable: true },
+  { key: 'createdAt', label: 'Created Date', resizable: true },
+  { key: 'actions', label: 'Xóa', center: true, resizable: false },
+];
+
 interface LeadDataTableProps {
-  onOpenAddModal?: () => void;
   onOpenImportModal?: () => void;
   refreshTrigger?: number;
   onLeadUpdated?: () => void;
@@ -89,7 +146,6 @@ interface LeadDataTableProps {
 }
 
 export const LeadDataTable: React.FC<LeadDataTableProps> = ({
-  onOpenAddModal,
   onOpenImportModal,
   refreshTrigger = 0,
   onLeadUpdated,
@@ -127,12 +183,19 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [stateFilter, setStateFilter] = useState<string>('');
 
-  // Copy 1-click
-  const [copiedPhoneKey, setCopiedPhoneKey] = useState<string | null>(null);
-
   // Popup Won / Lost
   const [wonModalLead, setWonModalLead] = useState<Lead | null>(null);
   const [lostModalLead, setLostModalLead] = useState<Lead | null>(null);
+
+  // Khung 2 hàng ngang phía trên (Xem chi tiết dòng đang chọn / Thêm Lead mới)
+  const [topBarMode, setTopBarMode] = useState<TopWorkspaceMode>('closed');
+  const [viewingLead, setViewingLead] = useState<Lead | null>(null);
+
+  // Kéo giãn độ rộng cột & tự tính sticky left cho 6 cột ghim
+  const { widths, startResize, getStickyLeft, totalWidth } = useResizableColumns(
+    'skipli_sales_col_widths_v1',
+    SALES_DEFAULT_COL_WIDTHS
+  );
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -324,15 +387,6 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
     }
   };
 
-  const handleCopyPhone = (e: React.MouseEvent, rawPhone: string, key: string) => {
-    e.stopPropagation();
-    if (!rawPhone) return;
-    navigator.clipboard.writeText(rawPhone);
-    setCopiedPhoneKey(key);
-    toastRef.current.success(`Đã copy số: ${rawPhone}`);
-    setTimeout(() => setCopiedPhoneKey(null), 1500);
-  };
-
   const handleExportExcel = async () => {
     setIsExporting(true);
     try {
@@ -430,58 +484,94 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
             <span>Xuất Excel</span>
           </button>
 
-          {onOpenAddModal && (
-            <button
-              type="button"
-              onClick={onOpenAddModal}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#071E3D] hover:bg-[#0B2A52] text-white text-xs font-bold shadow-xs cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5 text-sky-300" />
-              <span>Thêm Lead Mới</span>
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => setTopBarMode((prev) => (prev === 'create' ? 'closed' : 'create'))}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#071E3D] hover:bg-[#0B2A52] text-white text-xs font-bold shadow-xs cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5 text-sky-300" />
+            <span>{topBarMode === 'create' ? 'Đóng Form Thêm' : 'Thêm Lead Mới'}</span>
+          </button>
         </div>
       </div>
 
-      {/* 3. BẢNG EXCEL SHEET ĐẦY ĐỦ CỘT (KHÔNG BỊ CO CỤC, KHÔNG PHÂN TRANG) */}
+      {/* 2.5 KHUNG XEM CHI TIẾT & THÊM LEAD MỚI 2 HÀNG NGANG (KHÔNG CHE BẢNG) */}
+      <LeadTopWorkspaceBar
+        mode={topBarMode}
+        viewingLead={viewingLead}
+        onChangeMode={setTopBarMode}
+        onLeadCreated={(created) => {
+          setLeads((prev) => [created, ...prev]);
+          setStatusCounts((prev) => ({
+            ...prev,
+            ALL: prev.ALL + 1,
+            [created.status]: (prev[created.status] || 0) + 1,
+          }));
+          setViewingLead(created);
+          onLeadUpdatedRef.current?.();
+        }}
+      />
+
+      {/* 3. BẢNG EXCEL SHEET ĐẦY ĐỦ CỘT (GHIM 6 CỘT TRÁI + KÉO GIÃN ĐỘ RỘNG CỘT) */}
       <div className="overflow-x-auto max-h-[calc(100vh-250px)] overflow-y-auto">
-        <table className="w-full border-collapse text-left text-xs min-w-[2760px]">
-          <thead className="sticky top-0 z-10">
+        <table
+          className="table-fixed border-collapse text-left text-xs"
+          style={{ width: totalWidth, minWidth: totalWidth }}
+        >
+          <thead className="sticky top-0 z-20">
             <tr className="bg-[#0F243E] text-white text-[11px] font-bold">
-              <th className="px-3 py-2.5 border-r border-white/10 min-w-[95px] whitespace-nowrap">Lead ID</th>
-              <th className="px-3 py-2.5 border-r border-white/10 min-w-[190px] whitespace-nowrap">Business Name</th>
-              <th className="px-2.5 py-2.5 border-r border-white/10 min-w-[90px] whitespace-nowrap">State</th>
-              <th className="px-2.5 py-2.5 border-r border-white/10 min-w-[195px] whitespace-nowrap">Status</th>
-              <th className="px-3 py-2.5 border-r border-white/10 min-w-[165px] whitespace-nowrap">Deal Value / Lý do Lost</th>
-              <th className="px-3 py-2.5 border-r border-white/10 min-w-[165px] whitespace-nowrap">Hotline</th>
-              <th className="px-3 py-2.5 border-r border-white/10 min-w-[140px] whitespace-nowrap">Owner Name</th>
-              <th className="px-3 py-2.5 border-r border-white/10 min-w-[165px] whitespace-nowrap">Owner Phone</th>
-              <th className="px-3 py-2.5 border-r border-white/10 min-w-[175px] whitespace-nowrap">Email</th>
-              <th className="px-2.5 py-2.5 border-r border-white/10 min-w-[135px] whitespace-nowrap">Google Maps</th>
-              <th className="px-2.5 py-2.5 border-r border-white/10 min-w-[135px] whitespace-nowrap">Facebook</th>
-              <th className="px-2.5 py-2.5 border-r border-white/10 text-center min-w-[85px] whitespace-nowrap">Review #</th>
-              <th className="px-3 py-2.5 border-r border-white/10 min-w-[130px] whitespace-nowrap">POS / System</th>
-              <th className="px-3 py-2.5 border-r border-white/10 min-w-[220px] whitespace-nowrap">AI Evaluation / Research Note</th>
-              <th className="px-3 py-2.5 border-r border-white/10 min-w-[240px] whitespace-nowrap">Sale Note</th>
-              <th className="px-2.5 py-2.5 border-r border-white/10 text-center min-w-[95px] whitespace-nowrap">Call #</th>
-              <th className="px-2.5 py-2.5 border-r border-white/10 min-w-[145px] whitespace-nowrap">Last Call Date</th>
-              <th className="px-2.5 py-2.5 border-r border-white/10 min-w-[145px] whitespace-nowrap">Next Call Date</th>
-              <th className="px-2.5 py-2.5 border-r border-white/10 min-w-[110px] whitespace-nowrap">Created Date</th>
-              <th className="px-2 py-2.5 text-center min-w-[56px] whitespace-nowrap">Xóa</th>
+              {SALES_TABLE_COLUMNS.map((col) => {
+                const colWidth = widths[col.key] || SALES_DEFAULT_COL_WIDTHS[col.key];
+                const stickyLeft = col.pinned
+                  ? getStickyLeft(SALES_PINNED_COLS, col.key)
+                  : undefined;
+
+                return (
+                  <th
+                    key={col.key}
+                    style={{
+                      width: colWidth,
+                      minWidth: colWidth,
+                      maxWidth: colWidth,
+                      ...(col.pinned ? { left: stickyLeft } : {}),
+                    }}
+                    className={`relative select-none px-2.5 py-2.5 whitespace-nowrap overflow-hidden text-ellipsis ${
+                      col.pinned
+                        ? `sticky z-30 bg-[#0F243E] ${
+                            col.isLastPinned
+                              ? 'border-r border-white/20 shadow-[3px_0_6px_-2px_rgba(15,23,42,0.35)]'
+                              : 'border-r border-white/10'
+                          }`
+                        : col.key === 'actions'
+                        ? ''
+                        : 'border-r border-white/10'
+                    } ${col.center ? 'text-center' : ''}`}
+                  >
+                    <span className="block truncate pr-1.5">{col.label}</span>
+                    {col.resizable !== false && (
+                      <div
+                        onMouseDown={(e) => startResize(col.key, e)}
+                        title="Kéo để đổi độ rộng cột"
+                        className="absolute right-0 top-0 bottom-0 w-1.5 cursor-col-resize hover:bg-sky-400/80 transition-colors"
+                      />
+                    )}
+                  </th>
+                );
+              })}
             </tr>
           </thead>
 
           <tbody className="divide-y divide-slate-200">
             {!hasLoadedOnce && isLoading ? (
               <tr>
-                <td colSpan={20} className="py-12 text-center text-slate-400">
+                <td colSpan={21} className="py-12 text-center text-slate-400">
                   <Loader2 className="w-5 h-5 animate-spin inline-block mr-2 text-sky-500" />
                   Đang tải bảng dữ liệu...
                 </td>
               </tr>
             ) : leads.length === 0 ? (
               <tr>
-                <td colSpan={20} className="py-14 text-center text-slate-500">
+                <td colSpan={21} className="py-14 text-center text-slate-500">
                   <div className="font-semibold text-sm text-slate-700">
                     {activeStatus === 'ALL'
                       ? 'Chưa có nhà hàng nào phù hợp bộ lọc hiện tại.'
@@ -502,19 +592,28 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
                   lead.status !== 'WON' &&
                   lead.status !== 'LOST';
 
+                const stickyBg = isSelected
+                  ? 'bg-sky-50'
+                  : 'bg-white group-hover:bg-slate-50';
+
                 return (
                   <tr
                     key={lead.id}
-                    className={`group transition-colors ${isSelected ? 'bg-sky-50/90' : 'hover:bg-slate-50/90 bg-white'
-                      }`}
+                    onClick={() => {
+                      setViewingLead(lead);
+                      setTopBarMode('view');
+                    }}
+                    className={`group transition-colors cursor-pointer ${
+                      isSelected || viewingLead?.id === lead.id
+                        ? 'bg-sky-50'
+                        : 'hover:bg-slate-50 bg-white'
+                    }`}
                   >
-                    {/* 1. Lead ID */}
-                    <td className="px-3 py-2 border-r border-slate-200/80 font-mono font-bold text-slate-700 whitespace-nowrap">
-                      {lead.leadCustomId}
-                    </td>
-
-                    {/* 2. Business Name */}
-                    <td className="px-3 py-2 border-r border-slate-200/80 font-semibold text-slate-900">
+                    {/* 1. Business Name (Ghim cố định) */}
+                    <td
+                      style={{ left: getStickyLeft(SALES_PINNED_COLS, 'restaurantName') }}
+                      className={`sticky z-10 ${stickyBg} px-2.5 py-2 border-r border-slate-200/80 font-semibold text-slate-900 overflow-hidden`}
+                    >
                       <EditableExcelCell
                         value={lead.restaurantName}
                         onSave={(val) => {
@@ -524,12 +623,15 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
                       />
                     </td>
 
-                    {/* 3. State */}
-                    <td className="px-2 py-2 border-r border-slate-200/80 whitespace-nowrap">
+                    {/* 2. State (Ghim cố định) */}
+                    <td
+                      style={{ left: getStickyLeft(SALES_PINNED_COLS, 'state') }}
+                      className={`sticky z-10 ${stickyBg} px-1.5 py-2 border-r border-slate-200/80 whitespace-nowrap overflow-hidden`}
+                    >
                       <select
                         value={lead.state}
                         onChange={(e) => handleInlineUpdate(lead, { state: e.target.value })}
-                        className="w-full min-w-[70px] bg-transparent text-xs font-semibold text-slate-700 py-1 px-1.5 rounded hover:bg-slate-100 focus:outline-none focus:ring-1 focus:ring-sky-500 cursor-pointer"
+                        className="w-full bg-transparent text-xs font-semibold text-slate-700 py-1 px-1 rounded hover:bg-slate-100 focus:outline-none focus:ring-1 focus:ring-sky-500 cursor-pointer"
                       >
                         {US_STATES.map((st) => (
                           <option key={st.code} value={st.code}>
@@ -539,12 +641,52 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
                       </select>
                     </td>
 
-                    {/* 4. Status */}
-                    <td className="px-2 py-2 border-r border-slate-200/80 whitespace-nowrap">
+                    {/* 3. Hotline (Ghim cố định + Icon điện thoại bàn đơn sắc) */}
+                    <td
+                      style={{ left: getStickyLeft(SALES_PINNED_COLS, 'hotline') }}
+                      className={`sticky z-10 ${stickyBg} px-2 py-2 border-r border-slate-200/80 whitespace-nowrap overflow-hidden`}
+                    >
+                      <PhoneActionCell
+                        phone={lead.hotline}
+                        variant="hotline"
+                        onSave={(val) => handleInlinePhoneSave(lead, 'hotline', val)}
+                        onCopied={(p) => toastRef.current.success(`Đã copy số: ${p}`)}
+                      />
+                    </td>
+
+                    {/* 4. Owner Name (Ghim cố định) */}
+                    <td
+                      style={{ left: getStickyLeft(SALES_PINNED_COLS, 'ownerName') }}
+                      className={`sticky z-10 ${stickyBg} px-2.5 py-2 border-r border-slate-200/80 text-slate-800 overflow-hidden`}
+                    >
+                      <EditableExcelCell
+                        value={lead.ownerName || ''}
+                        onSave={(val) => handleInlineUpdate(lead, { ownerName: val.trim() })}
+                      />
+                    </td>
+
+                    {/* 5. Owner Phone (Ghim cố định + Icon di động đơn sắc) */}
+                    <td
+                      style={{ left: getStickyLeft(SALES_PINNED_COLS, 'ownerPhone') }}
+                      className={`sticky z-10 ${stickyBg} px-2 py-2 border-r border-slate-200/80 whitespace-nowrap overflow-hidden`}
+                    >
+                      <PhoneActionCell
+                        phone={lead.ownerPhone || ''}
+                        variant="owner"
+                        onSave={(val) => handleInlinePhoneSave(lead, 'ownerPhone', val)}
+                        onCopied={(p) => toastRef.current.success(`Đã copy SĐT chủ: ${p}`)}
+                      />
+                    </td>
+
+                    {/* 6. Status (Ghim cố định cuối + Đổ bóng phân tách) */}
+                    <td
+                      style={{ left: getStickyLeft(SALES_PINNED_COLS, 'status') }}
+                      className={`sticky z-10 ${stickyBg} px-1.5 py-2 border-r border-slate-300/90 whitespace-nowrap overflow-hidden shadow-[3px_0_6px_-2px_rgba(15,23,42,0.12)]`}
+                    >
                       <select
                         value={lead.status}
                         onChange={(e) => handleStatusChange(lead, e.target.value as LeadStatus)}
-                        className={`w-full min-w-[175px] text-[11px] font-bold px-2.5 py-1.5 rounded-md border focus:outline-none cursor-pointer text-center ${statusCfg
+                        className={`w-full text-[11px] font-bold px-2 py-1.5 rounded-md border focus:outline-none cursor-pointer text-center ${statusCfg
                             ? `${statusCfg.bgClass} ${statusCfg.textClass} ${statusCfg.borderClass}`
                             : 'bg-slate-100 text-slate-700 border-slate-200'
                           }`}
@@ -557,7 +699,103 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
                       </select>
                     </td>
 
-                    {/* 4.1 Deal Value (WON) / Lý do Lost (LOST) */}
+                    {/* 7. Sale Note (Ngay sau cột Status để Sales ghi chú nhanh + mở Timeline) */}
+                    <td
+                      onDoubleClick={() => onSelectLead?.(lead)}
+                      title="Nhấp đúp hoặc bấm icon cây bút để mở Timeline Note"
+                      className="px-3 py-2 border-r border-slate-200/80 text-slate-700 cursor-pointer hover:bg-sky-50/70"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate max-w-[185px] text-xs">
+                          {lead.latestNote ? (
+                            lead.latestNote
+                          ) : (
+                            <span className="text-slate-300">Chưa có ghi chú</span>
+                          )}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onSelectLead?.(lead);
+                          }}
+                          title="Mở Timeline Note"
+                          className={`p-1 rounded-md transition-colors shrink-0 cursor-pointer ${isSelected
+                              ? 'bg-[#071E3D] text-white'
+                              : 'text-slate-400 hover:text-sky-600 hover:bg-sky-100/70'
+                            }`}
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </td>
+
+                    {/* 8. Next Call Date */}
+                    <td
+                      className={`px-2 py-2 border-r border-slate-200/80 whitespace-nowrap ${isDueHighlight ? 'bg-amber-50 font-bold text-amber-900' : ''
+                        }`}
+                    >
+                      <input
+                        type="date"
+                        min={today}
+                        value={lead.nextCallDate || ''}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          if (!val) return;
+                          handleInlineUpdate(lead, { nextCallDate: val });
+                        }}
+                        className="w-full min-w-[125px] bg-transparent text-xs focus:outline-none cursor-pointer"
+                      />
+                    </td>
+
+                    {/* 9. Call # (Số lần đã gọi + nút +1 nhanh) */}
+                    <td className="px-2.5 py-2 border-r border-slate-200/80 text-center whitespace-nowrap">
+                      <div className="inline-flex items-center justify-center gap-1.5">
+                        <EditableExcelCell
+                          value={lead.callCount ?? 0}
+                          type="number"
+                          className="justify-center font-mono font-bold text-slate-700 w-9"
+                          onSave={(val) =>
+                            handleInlineUpdate(lead, {
+                              callCount: Math.max(0, Number.parseInt(val || '0', 10) || 0),
+                            })
+                          }
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleInlineUpdate(
+                              lead,
+                              {
+                                callCount: (lead.callCount ?? 0) + 1,
+                                lastCallDate: today,
+                              },
+                              `Đã ghi nhận cuộc gọi lần ${(lead.callCount ?? 0) + 1} cho "${lead.restaurantName}"`
+                            )
+                          }
+                          title="Đánh dấu +1 cuộc gọi hôm nay"
+                          className="px-1.5 py-0.5 rounded bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-[10px] font-extrabold cursor-pointer transition-colors"
+                        >
+                          +1
+                        </button>
+                      </div>
+                    </td>
+
+                    {/* 10. Last Call Date */}
+                    <td className="px-2 py-2 border-r border-slate-200/80 whitespace-nowrap text-slate-600">
+                      <input
+                        type="date"
+                        max={today}
+                        value={lead.lastCallDate || ''}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          handleInlineUpdate(lead, { lastCallDate: val || null });
+                        }}
+                        className="w-full min-w-[125px] bg-transparent text-xs focus:outline-none cursor-pointer"
+                      />
+                    </td>
+
+                    {/* 11. Deal Value (WON) / Lý do Lost (LOST) */}
                     <td
                       className={`px-3 py-2 border-r border-slate-200/80 text-center whitespace-nowrap ${lead.status === 'WON'
                           ? 'bg-[#DCFCE7]/75 text-[#15803D] font-bold'
@@ -598,67 +836,25 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
                       )}
                     </td>
 
-                    {/* 5. Hotline */}
-                    <td className="px-3 py-2 border-r border-slate-200/80 whitespace-nowrap">
-                      <div className="flex items-center justify-between gap-1.5">
-                        <EditableExcelCell
-                          value={lead.hotline}
-                          type="phone"
-                          className="flex-1 text-sky-700 font-medium"
-                          onSave={(val) => handleInlinePhoneSave(lead, 'hotline', val)}
-                        />
-                        {lead.hotline && (
-                          <button
-                            type="button"
-                            onClick={(e) => handleCopyPhone(e, lead.hotline, `hot-${lead.id}`)}
-                            className="p-1 text-slate-400 hover:text-sky-600 shrink-0 cursor-pointer"
-                            title="Copy SĐT"
-                          >
-                            {copiedPhoneKey === `hot-${lead.id}` ? (
-                              <Check className="w-3 h-3 text-emerald-600" />
-                            ) : (
-                              <Copy className="w-3 h-3" />
-                            )}
-                          </button>
-                        )}
-                      </div>
-                    </td>
-
-                    {/* 6. Owner Name */}
-                    <td className="px-3 py-2 border-r border-slate-200/80 text-slate-800">
+                    {/* 12. POS / System */}
+                    <td className="px-3 py-2 border-r border-slate-200/80 text-slate-700">
                       <EditableExcelCell
-                        value={lead.ownerName || ''}
-                        onSave={(val) => handleInlineUpdate(lead, { ownerName: val.trim() })}
+                        value={lead.posSystem || 'Checking...'}
+                        onSave={(val) =>
+                          handleInlineUpdate(lead, { posSystem: val.trim() || 'Checking...' })
+                        }
                       />
                     </td>
 
-                    {/* 7. Owner Phone */}
-                    <td className="px-3 py-2 border-r border-slate-200/80 whitespace-nowrap">
-                      <div className="flex items-center justify-between gap-1.5">
-                        <EditableExcelCell
-                          value={lead.ownerPhone || ''}
-                          type="phone"
-                          className="flex-1 text-sky-700 font-medium"
-                          onSave={(val) => handleInlinePhoneSave(lead, 'ownerPhone', val)}
-                        />
-                        {lead.ownerPhone && (
-                          <button
-                            type="button"
-                            onClick={(e) => handleCopyPhone(e, lead.ownerPhone, `own-${lead.id}`)}
-                            className="p-1 text-slate-400 hover:text-sky-600 shrink-0 cursor-pointer"
-                            title="Copy SĐT chủ"
-                          >
-                            {copiedPhoneKey === `own-${lead.id}` ? (
-                              <Check className="w-3 h-3 text-emerald-600" />
-                            ) : (
-                              <Copy className="w-3 h-3" />
-                            )}
-                          </button>
-                        )}
-                      </div>
+                    {/* 12.1 Address */}
+                    <td className="px-3 py-2 border-r border-slate-200/80 text-slate-700">
+                      <EditableExcelCell
+                        value={lead.address || ''}
+                        onSave={(val) => handleInlineUpdate(lead, { address: val.trim() })}
+                      />
                     </td>
 
-                    {/* 8. Email */}
+                    {/* 13. Email */}
                     <td className="px-3 py-2 border-r border-slate-200/80 text-slate-700">
                       <EditableExcelCell
                         value={lead.ownerEmail || ''}
@@ -667,7 +863,7 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
                       />
                     </td>
 
-                    {/* 9. Google Maps */}
+                    {/* 14. Google Maps */}
                     <td className="px-2.5 py-2 border-r border-slate-200/80">
                       <div className="flex items-center gap-1">
                         <EditableExcelCell
@@ -689,7 +885,7 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
                       </div>
                     </td>
 
-                    {/* 10. Facebook */}
+                    {/* 15. Facebook */}
                     <td className="px-2.5 py-2 border-r border-slate-200/80">
                       <div className="flex items-center gap-1">
                         <EditableExcelCell
@@ -711,7 +907,7 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
                       </div>
                     </td>
 
-                    {/* 11. Review # */}
+                    {/* 16. Review # */}
                     <td className="px-2.5 py-2 border-r border-slate-200/80 text-center font-mono text-slate-700">
                       <EditableExcelCell
                         value={lead.reviewCount ?? 0}
@@ -725,17 +921,7 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
                       />
                     </td>
 
-                    {/* 12. POS / System */}
-                    <td className="px-3 py-2 border-r border-slate-200/80 text-slate-700">
-                      <EditableExcelCell
-                        value={lead.posSystem || 'Checking...'}
-                        onSave={(val) =>
-                          handleInlineUpdate(lead, { posSystem: val.trim() || 'Checking...' })
-                        }
-                      />
-                    </td>
-
-                    {/* 13. AI Evaluation / Research Note */}
+                    {/* 17. AI Evaluation / Research Note */}
                     <td className="px-3 py-2 border-r border-slate-200/80 text-slate-600">
                       <EditableExcelCell
                         value={lead.aiEvaluation || ''}
@@ -743,108 +929,17 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
                       />
                     </td>
 
-                    {/* 14. Sale Note (Ấn đúp hoặc bấm nút cây bút ✏️ để mở Timeline Note) */}
-                    <td
-                      onDoubleClick={() => onSelectLead?.(lead)}
-                      title="Nhấp đúp hoặc bấm icon cây bút để mở Timeline Note"
-                      className="px-3 py-2 border-r border-slate-200/80 text-slate-700 cursor-pointer hover:bg-sky-50/70"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="truncate max-w-[195px] text-xs">
-                          {lead.latestNote ? (
-                            lead.latestNote
-                          ) : (
-                            <span className="text-slate-300">Chưa có ghi chú</span>
-                          )}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onSelectLead?.(lead);
-                          }}
-                          title="Mở Timeline Note"
-                          className={`p-1 rounded-md transition-colors shrink-0 cursor-pointer ${isSelected
-                              ? 'bg-[#071E3D] text-white'
-                              : 'text-slate-400 hover:text-sky-600 hover:bg-sky-100/70'
-                            }`}
-                        >
-                          <Pencil className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
+                    {/* 18. Lead ID */}
+                    <td className="px-3 py-2 border-r border-slate-200/80 font-mono font-bold text-slate-700 whitespace-nowrap">
+                      {lead.leadCustomId}
                     </td>
 
-                    {/* 14.1 Call # (Số lần đã gọi + nút +1 nhanh) */}
-                    <td className="px-2.5 py-2 border-r border-slate-200/80 text-center whitespace-nowrap">
-                      <div className="inline-flex items-center justify-center gap-1.5">
-                        <EditableExcelCell
-                          value={lead.callCount ?? 0}
-                          type="number"
-                          className="justify-center font-mono font-bold text-slate-700 w-9"
-                          onSave={(val) =>
-                            handleInlineUpdate(lead, {
-                              callCount: Math.max(0, Number.parseInt(val || '0', 10) || 0),
-                            })
-                          }
-                        />
-                        <button
-                          type="button"
-                          onClick={() =>
-                            handleInlineUpdate(
-                              lead,
-                              {
-                                callCount: (lead.callCount ?? 0) + 1,
-                                lastCallDate: today,
-                              },
-                              `Đã ghi nhận cuộc gọi lần ${(lead.callCount ?? 0) + 1} cho "${lead.restaurantName}"`
-                            )
-                          }
-                          title="Đánh dấu +1 cuộc gọi hôm nay"
-                          className="px-1.5 py-0.5 rounded bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-[10px] font-extrabold cursor-pointer transition-colors"
-                        >
-                          +1
-                        </button>
-                      </div>
-                    </td>
-
-                    {/* 14.2 Last Call Date (Ngày gọi gần nhất) */}
-                    <td className="px-2 py-2 border-r border-slate-200/80 whitespace-nowrap text-slate-600">
-                      <input
-                        type="date"
-                        max={today}
-                        value={lead.lastCallDate || ''}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          handleInlineUpdate(lead, { lastCallDate: val || null });
-                        }}
-                        className="w-full min-w-[125px] bg-transparent text-xs focus:outline-none cursor-pointer"
-                      />
-                    </td>
-
-                    {/* 15. Next Call Date */}
-                    <td
-                      className={`px-2 py-2 border-r border-slate-200/80 whitespace-nowrap ${isDueHighlight ? 'bg-amber-50 font-bold text-amber-900' : ''
-                        }`}
-                    >
-                      <input
-                        type="date"
-                        min={today}
-                        value={lead.nextCallDate || ''}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          if (!val) return;
-                          handleInlineUpdate(lead, { nextCallDate: val });
-                        }}
-                        className="w-full min-w-[125px] bg-transparent text-xs focus:outline-none cursor-pointer"
-                      />
-                    </td>
-
-                    {/* 16. Created Date */}
+                    {/* 19. Created Date */}
                     <td className="px-2.5 py-2 border-r border-slate-200/80 font-mono text-slate-500 whitespace-nowrap">
                       {lead.createdAt ? lead.createdAt.slice(0, 10) : '--'}
                     </td>
 
-                    {/* 17. Nút Xóa */}
+                    {/* 20. Nút Xóa */}
                     <td className="px-2 py-2 text-center">
                       <button
                         type="button"

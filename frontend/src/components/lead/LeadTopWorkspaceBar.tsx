@@ -18,7 +18,7 @@ import {
   LEAD_STATUS_CONFIG,
   US_STATES,
 } from '../../types/lead.types';
-import { formatUsPhoneNumber } from './QuickAddLeadModal';
+import { formatUsPhoneNumber } from '../../utils/phone';
 import { useToast } from '../../contexts/ToastContext';
 
 export type TopWorkspaceMode = 'closed' | 'view' | 'create';
@@ -28,7 +28,6 @@ interface LeadTopWorkspaceBarProps {
   viewingLead: Lead | null;
   onChangeMode: (mode: TopWorkspaceMode) => void;
   onLeadCreated: (lead: Lead) => void;
-  onOpenTimeline?: (lead: Lead) => void;
 }
 
 const STATUS_OPTIONS: LeadStatus[] = [

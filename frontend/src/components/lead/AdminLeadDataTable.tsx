@@ -40,7 +40,10 @@ import {
 import { useToast } from '../../contexts/ToastContext';
 import { LeadSheetTabs } from './LeadSheetTabs';
 import { EditableExcelCell } from './EditableExcelCell';
-import { formatUsPhoneNumber } from './QuickAddLeadModal';
+import { PhoneActionCell } from './PhoneActionCell';
+import { LeadTopWorkspaceBar, TopWorkspaceMode } from './LeadTopWorkspaceBar';
+import { formatUsPhoneNumber } from '../../utils/phone';
+import { useResizableColumns } from '../../hooks/useResizableColumns';
 import { AdminAssignDropdown } from './AdminAssignDropdown';
 import { WonDealModal } from './WonDealModal';
 import { LostReasonModal } from './LostReasonModal';
@@ -74,8 +77,76 @@ const EMPTY_COUNTS: LeadStatusCounts = {
   LOST: 0,
 };
 
+const ADMIN_PINNED_COLS = [
+  'select',
+  'restaurantName',
+  'state',
+  'hotline',
+  'ownerName',
+  'ownerPhone',
+  'status',
+];
+
+const ADMIN_DEFAULT_COL_WIDTHS: Record<string, number> = {
+  select: 38,
+  restaurantName: 165,
+  state: 68,
+  hotline: 155,
+  ownerName: 115,
+  ownerPhone: 155,
+  status: 148,
+  latestNote: 230,
+  nextCallDate: 140,
+  callCount: 95,
+  lastCallDate: 140,
+  dealOrLost: 155,
+  posSystem: 125,
+  address: 185,
+  ownerEmail: 175,
+  googleMapsUrl: 135,
+  facebookUrl: 135,
+  reviewCount: 85,
+  aiEvaluation: 220,
+  leadCustomId: 90,
+  createdAt: 110,
+  assignedTo: 165,
+  actions: 56,
+};
+
+const ADMIN_TABLE_COLUMNS: Array<{
+  key: string;
+  label: string;
+  pinned?: boolean;
+  isLastPinned?: boolean;
+  center?: boolean;
+  resizable?: boolean;
+}> = [
+  { key: 'select', label: '', pinned: true, center: true, resizable: false },
+  { key: 'restaurantName', label: 'Business Name', pinned: true, resizable: true },
+  { key: 'state', label: 'State', pinned: true, resizable: true },
+  { key: 'hotline', label: 'Hotline', pinned: true, resizable: true },
+  { key: 'ownerName', label: 'Owner Name', pinned: true, resizable: true },
+  { key: 'ownerPhone', label: 'Owner Phone', pinned: true, resizable: true },
+  { key: 'status', label: 'Status', pinned: true, isLastPinned: true, resizable: true },
+  { key: 'latestNote', label: 'Sale Note', resizable: true },
+  { key: 'nextCallDate', label: 'Next Call Date', resizable: true },
+  { key: 'callCount', label: 'Call #', center: true, resizable: true },
+  { key: 'lastCallDate', label: 'Last Call Date', resizable: true },
+  { key: 'dealOrLost', label: 'Deal Value / Lý do Lost', resizable: true },
+  { key: 'posSystem', label: 'POS / System', resizable: true },
+  { key: 'address', label: 'Address', resizable: true },
+  { key: 'ownerEmail', label: 'Email', resizable: true },
+  { key: 'googleMapsUrl', label: 'Google Maps', resizable: true },
+  { key: 'facebookUrl', label: 'Facebook', resizable: true },
+  { key: 'reviewCount', label: 'Review #', center: true, resizable: true },
+  { key: 'aiEvaluation', label: 'AI Evaluation / Research Note', resizable: true },
+  { key: 'leadCustomId', label: 'Lead ID', resizable: true },
+  { key: 'createdAt', label: 'Created Date', resizable: true },
+  { key: 'assignedTo', label: 'Phụ Trách', resizable: true },
+  { key: 'actions', label: 'Xóa', center: true, resizable: false },
+];
+
 interface AdminLeadDataTableProps {
-  onOpenAddModal?: () => void;
   onOpenImportModal?: () => void;
   refreshTrigger?: number;
   onLeadUpdated?: () => void;
@@ -86,7 +157,6 @@ interface AdminLeadDataTableProps {
 }
 
 export const AdminLeadDataTable: React.FC<AdminLeadDataTableProps> = ({
-  onOpenAddModal,
   onOpenImportModal,
   refreshTrigger = 0,
   onLeadUpdated,
@@ -132,6 +202,16 @@ export const AdminLeadDataTable: React.FC<AdminLeadDataTableProps> = ({
   // Popup Won / Lost cho Admin khi đổi trạng thái sang WON/LOST
   const [wonModalLead, setWonModalLead] = useState<Lead | null>(null);
   const [lostModalLead, setLostModalLead] = useState<Lead | null>(null);
+
+  // Khung 2 hàng ngang phía trên (Xem chi tiết dòng đang chọn / Thêm Lead mới)
+  const [topBarMode, setTopBarMode] = useState<TopWorkspaceMode>('closed');
+  const [viewingLead, setViewingLead] = useState<Lead | null>(null);
+
+  // Kéo giãn độ rộng cột & tự tính sticky left cho 7 cột ghim (Checkbox + 6 cột chính)
+  const { widths, startResize, getStickyLeft, totalWidth } = useResizableColumns(
+    'skipli_admin_col_widths_v1',
+    ADMIN_DEFAULT_COL_WIDTHS
+  );
 
   useEffect(() => {
     if (externalSalesFilter !== undefined) {
@@ -471,18 +551,33 @@ export const AdminLeadDataTable: React.FC<AdminLeadDataTableProps> = ({
             <span>Xuất Excel</span>
           </button>
 
-          {onOpenAddModal && (
-            <button
-              type="button"
-              onClick={onOpenAddModal}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#071E3D] hover:bg-[#0B2A52] text-white text-xs font-bold shadow-xs cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5 text-sky-300" />
-              <span>Thêm Lead Mới</span>
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => setTopBarMode((prev) => (prev === 'create' ? 'closed' : 'create'))}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#071E3D] hover:bg-[#0B2A52] text-white text-xs font-bold shadow-xs cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5 text-sky-300" />
+            <span>{topBarMode === 'create' ? 'Đóng Form Thêm' : 'Thêm Lead Mới'}</span>
+          </button>
         </div>
       </div>
+
+      {/* KHUNG XEM CHI TIẾT & THÊM LEAD MỚI 2 HÀNG NGANG (KHÔNG CHE BẢNG) */}
+      <LeadTopWorkspaceBar
+        mode={topBarMode}
+        viewingLead={viewingLead}
+        onChangeMode={setTopBarMode}
+        onLeadCreated={(created) => {
+          setLeads((prev) => [created, ...prev]);
+          setStatusCounts((prev) => ({
+            ...prev,
+            ALL: prev.ALL + 1,
+            [created.status]: (prev[created.status] || 0) + 1,
+          }));
+          setViewingLead(created);
+          onLeadUpdatedRef.current?.();
+        }}
+      />
 
       {/* THANH BÀN GIAO HÀNG LOẠT */}
       {selectedIds.length > 0 && (
@@ -523,59 +618,83 @@ export const AdminLeadDataTable: React.FC<AdminLeadDataTableProps> = ({
         </div>
       )}
 
-      {/* 3. BẢNG EXCEL SHEET ĐẦY ĐỦ CỘT (KHÔNG CO CỤC, KHÔNG PHÂN TRANG) */}
+      {/* 3. BẢNG EXCEL SHEET ĐẦY ĐỦ CỘT (GHIM CHECKBOX + 6 CỘT TRÁI + KÉO GIÃN ĐỘ RỘNG CỘT) */}
       <div className="overflow-x-auto max-h-[calc(100vh-250px)] overflow-y-auto">
-        <table className="w-full border-collapse text-left text-xs min-w-[2930px]">
-          <thead className="sticky top-0 z-10">
+        <table
+          className="table-fixed border-collapse text-left text-xs"
+          style={{ width: totalWidth, minWidth: totalWidth }}
+        >
+          <thead className="sticky top-0 z-20">
             <tr className="bg-[#0F243E] text-white text-[11px] font-bold">
-              <th className="px-2.5 py-2.5 border-r border-white/10 text-center min-w-[42px]">
-                <button
-                  type="button"
-                  onClick={handleToggleSelectAll}
-                  className="text-slate-300 hover:text-white cursor-pointer"
-                >
-                  {selectedIds.length > 0 && selectedIds.length === leads.length ? (
-                    <CheckSquare className="w-4 h-4 text-sky-400" />
-                  ) : (
-                    <Square className="w-4 h-4" />
-                  )}
-                </button>
-              </th>
-              <th className="px-3 py-2.5 border-r border-white/10 min-w-[95px] whitespace-nowrap">Lead ID</th>
-              <th className="px-3 py-2.5 border-r border-white/10 min-w-[190px] whitespace-nowrap">Business Name</th>
-              <th className="px-2.5 py-2.5 border-r border-white/10 min-w-[90px] whitespace-nowrap">State</th>
-              <th className="px-2.5 py-2.5 border-r border-white/10 min-w-[195px] whitespace-nowrap">Status</th>
-              <th className="px-3 py-2.5 border-r border-white/10 min-w-[165px] whitespace-nowrap">Deal Value / Lý do Lost</th>
-              <th className="px-3 py-2.5 border-r border-white/10 min-w-[165px] whitespace-nowrap">Hotline</th>
-              <th className="px-3 py-2.5 border-r border-white/10 min-w-[140px] whitespace-nowrap">Owner Name</th>
-              <th className="px-3 py-2.5 border-r border-white/10 min-w-[165px] whitespace-nowrap">Owner Phone</th>
-              <th className="px-3 py-2.5 border-r border-white/10 min-w-[175px] whitespace-nowrap">Email</th>
-              <th className="px-2.5 py-2.5 border-r border-white/10 min-w-[135px] whitespace-nowrap">Google Maps</th>
-              <th className="px-2.5 py-2.5 border-r border-white/10 min-w-[135px] whitespace-nowrap">Facebook</th>
-              <th className="px-2.5 py-2.5 border-r border-white/10 text-center min-w-[85px] whitespace-nowrap">Review #</th>
-              <th className="px-3 py-2.5 border-r border-white/10 min-w-[130px] whitespace-nowrap">POS / System</th>
-              <th className="px-3 py-2.5 border-r border-white/10 min-w-[220px] whitespace-nowrap">AI Evaluation / Research Note</th>
-              <th className="px-3 py-2.5 border-r border-white/10 min-w-[240px] whitespace-nowrap">Sale Note</th>
-              <th className="px-2.5 py-2.5 border-r border-white/10 text-center min-w-[95px] whitespace-nowrap">Call #</th>
-              <th className="px-2.5 py-2.5 border-r border-white/10 min-w-[145px] whitespace-nowrap">Last Call Date</th>
-              <th className="px-2.5 py-2.5 border-r border-white/10 min-w-[145px] whitespace-nowrap">Next Call Date</th>
-              <th className="px-2.5 py-2.5 border-r border-white/10 min-w-[110px] whitespace-nowrap">Created Date</th>
-              <th className="px-3 py-2.5 border-r border-white/10 min-w-[165px] whitespace-nowrap">Phụ Trách</th>
-              <th className="px-2 py-2.5 text-center min-w-[56px] whitespace-nowrap">Xóa</th>
+              {ADMIN_TABLE_COLUMNS.map((col) => {
+                const colWidth = widths[col.key] || ADMIN_DEFAULT_COL_WIDTHS[col.key];
+                const stickyLeft = col.pinned
+                  ? getStickyLeft(ADMIN_PINNED_COLS, col.key)
+                  : undefined;
+
+                return (
+                  <th
+                    key={col.key}
+                    style={{
+                      width: colWidth,
+                      minWidth: colWidth,
+                      maxWidth: colWidth,
+                      ...(col.pinned ? { left: stickyLeft } : {}),
+                    }}
+                    className={`relative select-none ${
+                      col.key === 'select' ? 'px-2' : 'px-2.5'
+                    } py-2.5 whitespace-nowrap overflow-hidden text-ellipsis ${
+                      col.pinned
+                        ? `sticky z-30 bg-[#0F243E] ${
+                            col.isLastPinned
+                              ? 'border-r border-white/20 shadow-[3px_0_6px_-2px_rgba(15,23,42,0.35)]'
+                              : 'border-r border-white/10'
+                          }`
+                        : col.key === 'actions'
+                        ? ''
+                        : 'border-r border-white/10'
+                    } ${col.center ? 'text-center' : ''}`}
+                  >
+                    {col.key === 'select' ? (
+                      <button
+                        type="button"
+                        onClick={handleToggleSelectAll}
+                        className="text-slate-300 hover:text-white cursor-pointer"
+                      >
+                        {selectedIds.length > 0 && selectedIds.length === leads.length ? (
+                          <CheckSquare className="w-4 h-4 text-sky-400" />
+                        ) : (
+                          <Square className="w-4 h-4" />
+                        )}
+                      </button>
+                    ) : (
+                      <span className="block truncate pr-1.5">{col.label}</span>
+                    )}
+
+                    {col.resizable !== false && (
+                      <div
+                        onMouseDown={(e) => startResize(col.key, e)}
+                        title="Kéo để đổi độ rộng cột"
+                        className="absolute right-0 top-0 bottom-0 w-1.5 cursor-col-resize hover:bg-sky-400/80 transition-colors"
+                      />
+                    )}
+                  </th>
+                );
+              })}
             </tr>
           </thead>
 
           <tbody className="divide-y divide-slate-200">
             {!hasLoadedOnce && isLoading ? (
               <tr>
-                <td colSpan={22} className="py-12 text-center text-slate-400">
+                <td colSpan={23} className="py-12 text-center text-slate-400">
                   <Loader2 className="w-5 h-5 animate-spin inline-block mr-2 text-sky-500" />
                   Đang tải bảng dữ liệu...
                 </td>
               </tr>
             ) : leads.length === 0 ? (
               <tr>
-                <td colSpan={22} className="py-14 text-center text-slate-500">
+                <td colSpan={23} className="py-14 text-center text-slate-500">
                   <div className="font-semibold text-sm text-slate-700">
                     {statusFilter === 'ALL'
                       ? 'Chưa có nhà hàng nào phù hợp bộ lọc hiện tại.'
@@ -597,13 +716,27 @@ export const AdminLeadDataTable: React.FC<AdminLeadDataTableProps> = ({
                   lead.status !== 'WON' &&
                   lead.status !== 'LOST';
 
+                const stickyBg = isSelected
+                  ? 'bg-sky-50'
+                  : 'bg-white group-hover:bg-slate-50';
+
                 return (
                   <tr
                     key={lead.id}
-                    className={`group transition-colors ${isSelected ? 'bg-sky-50/90' : 'hover:bg-slate-50/90 bg-white'
-                      }`}
+                    onClick={() => {
+                      setViewingLead(lead);
+                      setTopBarMode('view');
+                    }}
+                    className={`group transition-colors cursor-pointer ${
+                      isSelected || viewingLead?.id === lead.id
+                        ? 'bg-sky-50'
+                        : 'hover:bg-slate-50 bg-white'
+                    }`}
                   >
-                    <td className="px-2.5 py-2 border-r border-slate-200/80 text-center">
+                    <td
+                      style={{ left: getStickyLeft(ADMIN_PINNED_COLS, 'select') }}
+                      className={`sticky z-10 ${stickyBg} px-2 py-2 border-r border-slate-200/80 text-center overflow-hidden`}
+                    >
                       <button
                         type="button"
                         onClick={() => handleToggleSelectOne(lead.id)}
@@ -617,11 +750,10 @@ export const AdminLeadDataTable: React.FC<AdminLeadDataTableProps> = ({
                       </button>
                     </td>
 
-                    <td className="px-3 py-2 border-r border-slate-200/80 font-mono font-bold text-slate-700 whitespace-nowrap">
-                      {lead.leadCustomId}
-                    </td>
-
-                    <td className="px-3 py-2 border-r border-slate-200/80 font-semibold text-slate-900">
+                    <td
+                      style={{ left: getStickyLeft(ADMIN_PINNED_COLS, 'restaurantName') }}
+                      className={`sticky z-10 ${stickyBg} px-2.5 py-2 border-r border-slate-200/80 font-semibold text-slate-900 overflow-hidden`}
+                    >
                       <EditableExcelCell
                         value={lead.restaurantName}
                         onSave={(val) => {
@@ -631,11 +763,14 @@ export const AdminLeadDataTable: React.FC<AdminLeadDataTableProps> = ({
                       />
                     </td>
 
-                    <td className="px-2 py-2 border-r border-slate-200/80 whitespace-nowrap">
+                    <td
+                      style={{ left: getStickyLeft(ADMIN_PINNED_COLS, 'state') }}
+                      className={`sticky z-10 ${stickyBg} px-1.5 py-2 border-r border-slate-200/80 whitespace-nowrap overflow-hidden`}
+                    >
                       <select
                         value={lead.state}
                         onChange={(e) => handleInlineUpdate(lead, { state: e.target.value })}
-                        className="w-full min-w-[70px] bg-transparent text-xs font-semibold text-slate-700 py-1 px-1.5 rounded hover:bg-slate-100 focus:outline-none cursor-pointer"
+                        className="w-full bg-transparent text-xs font-semibold text-slate-700 py-1 px-1 rounded hover:bg-slate-100 focus:outline-none cursor-pointer"
                       >
                         {US_STATES.map((st) => (
                           <option key={st.code} value={st.code}>
@@ -645,11 +780,48 @@ export const AdminLeadDataTable: React.FC<AdminLeadDataTableProps> = ({
                       </select>
                     </td>
 
-                    <td className="px-2 py-2 border-r border-slate-200/80 whitespace-nowrap">
+                    <td
+                      style={{ left: getStickyLeft(ADMIN_PINNED_COLS, 'hotline') }}
+                      className={`sticky z-10 ${stickyBg} px-2 py-2 border-r border-slate-200/80 whitespace-nowrap overflow-hidden`}
+                    >
+                      <PhoneActionCell
+                        phone={lead.hotline}
+                        variant="hotline"
+                        onSave={(val) => handleInlinePhoneSave(lead, 'hotline', val)}
+                        onCopied={(p) => toastRef.current.success(`Đã copy số: ${p}`)}
+                      />
+                    </td>
+
+                    <td
+                      style={{ left: getStickyLeft(ADMIN_PINNED_COLS, 'ownerName') }}
+                      className={`sticky z-10 ${stickyBg} px-2.5 py-2 border-r border-slate-200/80 text-slate-800 overflow-hidden`}
+                    >
+                      <EditableExcelCell
+                        value={lead.ownerName || ''}
+                        onSave={(val) => handleInlineUpdate(lead, { ownerName: val.trim() })}
+                      />
+                    </td>
+
+                    <td
+                      style={{ left: getStickyLeft(ADMIN_PINNED_COLS, 'ownerPhone') }}
+                      className={`sticky z-10 ${stickyBg} px-2 py-2 border-r border-slate-200/80 whitespace-nowrap overflow-hidden`}
+                    >
+                      <PhoneActionCell
+                        phone={lead.ownerPhone || ''}
+                        variant="owner"
+                        onSave={(val) => handleInlinePhoneSave(lead, 'ownerPhone', val)}
+                        onCopied={(p) => toastRef.current.success(`Đã copy SĐT chủ: ${p}`)}
+                      />
+                    </td>
+
+                    <td
+                      style={{ left: getStickyLeft(ADMIN_PINNED_COLS, 'status') }}
+                      className={`sticky z-10 ${stickyBg} px-1.5 py-2 border-r border-slate-300/90 whitespace-nowrap overflow-hidden shadow-[3px_0_6px_-2px_rgba(15,23,42,0.12)]`}
+                    >
                       <select
                         value={lead.status}
                         onChange={(e) => handleStatusChange(lead, e.target.value as LeadStatus)}
-                        className={`w-full min-w-[175px] text-[11px] font-bold px-2.5 py-1.5 rounded-md border focus:outline-none cursor-pointer text-center ${statusCfg
+                        className={`w-full text-[11px] font-bold px-2 py-1.5 rounded-md border focus:outline-none cursor-pointer text-center ${statusCfg
                             ? `${statusCfg.bgClass} ${statusCfg.textClass} ${statusCfg.borderClass}`
                             : 'bg-slate-100 text-slate-700 border-slate-200'
                           }`}
@@ -660,6 +832,102 @@ export const AdminLeadDataTable: React.FC<AdminLeadDataTableProps> = ({
                           </option>
                         ))}
                       </select>
+                    </td>
+
+                    {/* Sale Note (Ngay sau Status để thao tác ghi chú nhanh) */}
+                    <td
+                      onDoubleClick={() => onSelectLead?.(lead)}
+                      title="Nhấp đúp hoặc bấm icon cây bút để mở Timeline Note"
+                      className="px-3 py-2 border-r border-slate-200/80 text-slate-700 cursor-pointer hover:bg-sky-50/70"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate max-w-[185px] text-xs">
+                          {lead.latestNote ? (
+                            lead.latestNote
+                          ) : (
+                            <span className="text-slate-300">Chưa có ghi chú</span>
+                          )}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onSelectLead?.(lead);
+                          }}
+                          title="Mở Timeline Note"
+                          className={`p-1 rounded-md transition-colors shrink-0 cursor-pointer ${isSelected
+                              ? 'bg-[#071E3D] text-white'
+                              : 'text-slate-400 hover:text-sky-600 hover:bg-sky-100/70'
+                            }`}
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </td>
+
+                    {/* Next Call Date */}
+                    <td
+                      className={`px-2 py-2 border-r border-slate-200/80 whitespace-nowrap ${isDueHighlight ? 'bg-amber-50 font-bold text-amber-900' : ''
+                        }`}
+                    >
+                      <input
+                        type="date"
+                        min={today}
+                        value={lead.nextCallDate || ''}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          if (!val) return;
+                          handleInlineUpdate(lead, { nextCallDate: val });
+                        }}
+                        className="w-full min-w-[125px] bg-transparent text-xs focus:outline-none cursor-pointer"
+                      />
+                    </td>
+
+                    {/* Call # (Số lần đã gọi + nút +1 nhanh) */}
+                    <td className="px-2.5 py-2 border-r border-slate-200/80 text-center whitespace-nowrap">
+                      <div className="inline-flex items-center justify-center gap-1.5">
+                        <EditableExcelCell
+                          value={lead.callCount ?? 0}
+                          type="number"
+                          className="justify-center font-mono font-bold text-slate-700 w-9"
+                          onSave={(val) =>
+                            handleInlineUpdate(lead, {
+                              callCount: Math.max(0, Number.parseInt(val || '0', 10) || 0),
+                            })
+                          }
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleInlineUpdate(
+                              lead,
+                              {
+                                callCount: (lead.callCount ?? 0) + 1,
+                                lastCallDate: today,
+                              },
+                              `Đã ghi nhận cuộc gọi lần ${(lead.callCount ?? 0) + 1} cho "${lead.restaurantName}"`
+                            )
+                          }
+                          title="Đánh dấu +1 cuộc gọi hôm nay"
+                          className="px-1.5 py-0.5 rounded bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-[10px] font-extrabold cursor-pointer transition-colors"
+                        >
+                          +1
+                        </button>
+                      </div>
+                    </td>
+
+                    {/* Last Call Date */}
+                    <td className="px-2 py-2 border-r border-slate-200/80 whitespace-nowrap text-slate-600">
+                      <input
+                        type="date"
+                        max={today}
+                        value={lead.lastCallDate || ''}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          handleInlineUpdate(lead, { lastCallDate: val || null });
+                        }}
+                        className="w-full min-w-[125px] bg-transparent text-xs focus:outline-none cursor-pointer"
+                      />
                     </td>
 
                     {/* Deal Value (WON) / Lý do Lost (LOST) */}
@@ -703,26 +971,19 @@ export const AdminLeadDataTable: React.FC<AdminLeadDataTableProps> = ({
                       )}
                     </td>
 
-                    <td className="px-3 py-2 border-r border-slate-200/80 text-sky-700 font-medium whitespace-nowrap">
+                    <td className="px-3 py-2 border-r border-slate-200/80 text-slate-700">
                       <EditableExcelCell
-                        value={lead.hotline}
-                        type="phone"
-                        onSave={(val) => handleInlinePhoneSave(lead, 'hotline', val)}
+                        value={lead.posSystem || 'Checking...'}
+                        onSave={(val) =>
+                          handleInlineUpdate(lead, { posSystem: val.trim() || 'Checking...' })
+                        }
                       />
                     </td>
 
-                    <td className="px-3 py-2 border-r border-slate-200/80 text-slate-800">
+                    <td className="px-3 py-2 border-r border-slate-200/80 text-slate-700">
                       <EditableExcelCell
-                        value={lead.ownerName || ''}
-                        onSave={(val) => handleInlineUpdate(lead, { ownerName: val.trim() })}
-                      />
-                    </td>
-
-                    <td className="px-3 py-2 border-r border-slate-200/80 text-sky-700 font-medium whitespace-nowrap">
-                      <EditableExcelCell
-                        value={lead.ownerPhone || ''}
-                        type="phone"
-                        onSave={(val) => handleInlinePhoneSave(lead, 'ownerPhone', val)}
+                        value={lead.address || ''}
+                        onSave={(val) => handleInlineUpdate(lead, { address: val.trim() })}
                       />
                     </td>
 
@@ -789,15 +1050,6 @@ export const AdminLeadDataTable: React.FC<AdminLeadDataTableProps> = ({
                       />
                     </td>
 
-                    <td className="px-3 py-2 border-r border-slate-200/80 text-slate-700">
-                      <EditableExcelCell
-                        value={lead.posSystem || 'Checking...'}
-                        onSave={(val) =>
-                          handleInlineUpdate(lead, { posSystem: val.trim() || 'Checking...' })
-                        }
-                      />
-                    </td>
-
                     <td className="px-3 py-2 border-r border-slate-200/80 text-slate-600">
                       <EditableExcelCell
                         value={lead.aiEvaluation || ''}
@@ -805,99 +1057,8 @@ export const AdminLeadDataTable: React.FC<AdminLeadDataTableProps> = ({
                       />
                     </td>
 
-                    {/* Sale Note (Ấn đúp hoặc bấm nút cây bút ✏️ để mở Timeline Note) */}
-                    <td
-                      onDoubleClick={() => onSelectLead?.(lead)}
-                      title="Nhấp đúp hoặc bấm icon cây bút để mở Timeline Note"
-                      className="px-3 py-2 border-r border-slate-200/80 text-slate-700 cursor-pointer hover:bg-sky-50/70"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="truncate max-w-[195px] text-xs">
-                          {lead.latestNote ? (
-                            lead.latestNote
-                          ) : (
-                            <span className="text-slate-300">Chưa có ghi chú</span>
-                          )}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onSelectLead?.(lead);
-                          }}
-                          title="Mở Timeline Note"
-                          className={`p-1 rounded-md transition-colors shrink-0 cursor-pointer ${isSelected
-                              ? 'bg-[#071E3D] text-white'
-                              : 'text-slate-400 hover:text-sky-600 hover:bg-sky-100/70'
-                            }`}
-                        >
-                          <Pencil className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </td>
-
-                    {/* Call # (Số lần đã gọi + nút +1 nhanh) */}
-                    <td className="px-2.5 py-2 border-r border-slate-200/80 text-center whitespace-nowrap">
-                      <div className="inline-flex items-center justify-center gap-1.5">
-                        <EditableExcelCell
-                          value={lead.callCount ?? 0}
-                          type="number"
-                          className="justify-center font-mono font-bold text-slate-700 w-9"
-                          onSave={(val) =>
-                            handleInlineUpdate(lead, {
-                              callCount: Math.max(0, Number.parseInt(val || '0', 10) || 0),
-                            })
-                          }
-                        />
-                        <button
-                          type="button"
-                          onClick={() =>
-                            handleInlineUpdate(
-                              lead,
-                              {
-                                callCount: (lead.callCount ?? 0) + 1,
-                                lastCallDate: today,
-                              },
-                              `Đã ghi nhận cuộc gọi lần ${(lead.callCount ?? 0) + 1} cho "${lead.restaurantName}"`
-                            )
-                          }
-                          title="Đánh dấu +1 cuộc gọi hôm nay"
-                          className="px-1.5 py-0.5 rounded bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-[10px] font-extrabold cursor-pointer transition-colors"
-                        >
-                          +1
-                        </button>
-                      </div>
-                    </td>
-
-                    {/* Last Call Date */}
-                    <td className="px-2 py-2 border-r border-slate-200/80 whitespace-nowrap text-slate-600">
-                      <input
-                        type="date"
-                        max={today}
-                        value={lead.lastCallDate || ''}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          handleInlineUpdate(lead, { lastCallDate: val || null });
-                        }}
-                        className="w-full min-w-[125px] bg-transparent text-xs focus:outline-none cursor-pointer"
-                      />
-                    </td>
-
-                    <td
-                      className={`px-2 py-2 border-r border-slate-200/80 whitespace-nowrap ${isDueHighlight ? 'bg-amber-50 font-bold text-amber-900' : ''
-                        }`}
-                    >
-                      <input
-                        type="date"
-                        min={today}
-                        value={lead.nextCallDate || ''}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          if (!val) return;
-                          handleInlineUpdate(lead, { nextCallDate: val });
-                        }}
-                        className="w-full min-w-[125px] bg-transparent text-xs focus:outline-none cursor-pointer"
-                      />
+                    <td className="px-3 py-2 border-r border-slate-200/80 font-mono font-bold text-slate-700 whitespace-nowrap">
+                      {lead.leadCustomId}
                     </td>
 
                     <td className="px-2.5 py-2 border-r border-slate-200/80 font-mono text-slate-500 whitespace-nowrap">

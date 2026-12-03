@@ -12,7 +12,6 @@ import { Calendar, UserCheck } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { LeadDataTable } from '../components/lead/LeadDataTable';
 import { LeadPowerWorkspace } from '../components/lead/LeadPowerWorkspace';
-import { QuickAddLeadModal } from '../components/lead/QuickAddLeadModal';
 import { ExcelImportModal } from '../components/lead/ExcelImportModal';
 import { PageHeader } from '../components/layout/AppShell';
 import { Lead } from '../types/lead.types';
@@ -29,7 +28,6 @@ export const SalesLeadsPage: React.FC = () => {
   }).format(new Date());
   const displayDate = rawFormatted.charAt(0).toUpperCase() + rawFormatted.slice(1);
 
-  const [isAddLeadModalOpen, setIsAddLeadModalOpen] = useState(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
 
@@ -124,7 +122,6 @@ export const SalesLeadsPage: React.FC = () => {
             }
           >
             <LeadDataTable
-              onOpenAddModal={() => setIsAddLeadModalOpen(true)}
               onOpenImportModal={() => setIsImportModalOpen(true)}
               refreshTrigger={refreshTrigger}
               selectedLeadId={selectedLead?.id || null}
@@ -161,15 +158,6 @@ export const SalesLeadsPage: React.FC = () => {
           )}
         </div>
       </main>
-
-      {/* Modal Thêm Lead Tốc Độ Cao */}
-      <QuickAddLeadModal
-        isOpen={isAddLeadModalOpen}
-        onClose={() => setIsAddLeadModalOpen(false)}
-        onLeadCreated={() => {
-          setRefreshTrigger((prev) => prev + 1);
-        }}
-      />
 
       {/* Modal Import Excel */}
       <ExcelImportModal

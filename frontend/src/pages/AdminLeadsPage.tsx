@@ -12,7 +12,6 @@ import { useSearchParams } from 'react-router-dom';
 import { Calendar } from 'lucide-react';
 import { AdminLeadDataTable } from '../components/lead/AdminLeadDataTable';
 import { LeadPowerWorkspace } from '../components/lead/LeadPowerWorkspace';
-import { QuickAddLeadModal } from '../components/lead/QuickAddLeadModal';
 import { ExcelImportModal } from '../components/lead/ExcelImportModal';
 import { PageHeader } from '../components/layout/AppShell';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
@@ -20,7 +19,6 @@ import { Lead } from '../types/lead.types';
 
 export const AdminLeadsPage: React.FC = () => {
   const [searchParams] = useSearchParams();
-  const [isAddLeadModalOpen, setIsAddLeadModalOpen] = useState(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
@@ -60,7 +58,6 @@ export const AdminLeadsPage: React.FC = () => {
       {/* MAIN CONTENT: BẢNG EXCEL SHEET TOÀN MÀN HÌNH */}
       <main className="p-4 sm:p-5 space-y-4 flex-1 min-w-0">
         <AdminLeadDataTable
-          onOpenAddModal={() => setIsAddLeadModalOpen(true)}
           onOpenImportModal={() => setIsImportModalOpen(true)}
           refreshTrigger={refreshTrigger}
           externalSalesFilter={activeKpiFilter}
@@ -94,15 +91,6 @@ export const AdminLeadsPage: React.FC = () => {
             )}
           </SheetContent>
         </Sheet>
-
-        {/* Modal Thêm Lead Nhanh */}
-        <QuickAddLeadModal
-          isOpen={isAddLeadModalOpen}
-          onClose={() => setIsAddLeadModalOpen(false)}
-          onLeadCreated={() => {
-            setRefreshTrigger((prev) => prev + 1);
-          }}
-        />
 
         {/* Modal Import Excel */}
         <ExcelImportModal
