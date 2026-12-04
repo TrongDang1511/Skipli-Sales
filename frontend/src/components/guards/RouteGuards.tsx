@@ -22,7 +22,7 @@ export const AdminRoute: React.FC<{ children: React.ReactNode }> = ({ children }
   }
 
   if (!isAdmin) {
-    return <Navigate to="/workspace" replace />;
+    return <Navigate to="/workspace/leads" replace />;
   }
 
   return <>{children}</>;
@@ -32,7 +32,7 @@ export const PublicOnlyRoute: React.FC<{ children: React.ReactNode }> = ({ child
   const { isAuthenticated, isAdmin } = useAuth();
 
   if (isAuthenticated) {
-    return <Navigate to={isAdmin ? "/" : "/workspace"} replace />;
+    return <Navigate to={isAdmin ? "/leads" : "/workspace/leads"} replace />;
   }
 
   return <>{children}</>;

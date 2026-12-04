@@ -32,9 +32,9 @@ export const LoginPage: React.FC = () => {
       if (from) {
         navigate(from, { replace: true });
       } else if (loggedUser.role === 'ADMIN') {
-        navigate('/', { replace: true });
+        navigate('/leads', { replace: true });
       } else {
-        navigate('/workspace', { replace: true });
+        navigate('/workspace/leads', { replace: true });
       }
     } catch (err: any) {
       const msg = err.response?.data?.message || err.message || 'Đăng nhập thất bại. Vui lòng kiểm tra lại thông tin!';

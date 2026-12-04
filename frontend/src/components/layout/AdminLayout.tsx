@@ -28,30 +28,8 @@ export const AdminLayout: React.FC = () => {
 
   const navGroups: NavGroupConfig[] = [
     {
-      title: 'TỔNG QUAN',
-      items: [
-        {
-          id: 'overview',
-          label: 'Tổng Quan Doanh Số',
-          path: '/',
-          icon: LayoutDashboard,
-          isActive: location.pathname === '/' || location.pathname === '/admin',
-          badgeTone: 'dot',
-        },
-      ],
-    },
-    {
       title: 'ĐỘI NGŨ & CRM',
       items: [
-        {
-          id: 'users',
-          label: 'Quản Trị Nhân Viên',
-          path: '/users',
-          icon: Users,
-          isActive: location.pathname.startsWith('/users'),
-          badgeText: usersCount > 0 ? String(usersCount) : undefined,
-          badgeTone: 'neutral',
-        },
         {
           id: 'leads',
           label: 'Leads Nhà Hàng',
@@ -61,6 +39,28 @@ export const AdminLayout: React.FC = () => {
           badgeText: 'CRM',
           badgeTone: 'emerald',
         },
+        {
+          id: 'users',
+          label: 'Quản Trị Nhân Viên',
+          path: '/users',
+          icon: Users,
+          isActive: location.pathname.startsWith('/users'),
+          badgeText: usersCount > 0 ? String(usersCount) : undefined,
+          badgeTone: 'neutral',
+        },
+      ],
+    },
+    {
+      title: 'TỔNG QUAN',
+      items: [
+        {
+          id: 'overview',
+          label: 'Tổng Quan Doanh Số',
+          path: '/dashboard',
+          icon: LayoutDashboard,
+          isActive: location.pathname.startsWith('/dashboard') || location.pathname === '/admin',
+          badgeTone: 'dot',
+        },
       ],
     },
   ];
@@ -68,7 +68,7 @@ export const AdminLayout: React.FC = () => {
   return (
     <AppShell
       workspaceLabel="ADMIN CONTROL HUB"
-      homePath="/"
+      homePath="/leads"
       navGroups={navGroups}
       userDisplayName={user?.fullName || 'Quản trị viên'}
       userAvatarText={getInitials(user?.fullName, 'AD')}

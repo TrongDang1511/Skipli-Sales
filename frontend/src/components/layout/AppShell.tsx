@@ -316,6 +316,7 @@ interface PageHeaderProps {
   title: string;
   subtitle?: string;
   actions?: React.ReactNode;
+  compact?: boolean;
 }
 
 /** Thanh tiêu đề chuẩn dùng chung cho toàn bộ các trang nội bộ */
@@ -324,10 +325,19 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
   title,
   subtitle,
   actions,
+  compact = false,
 }) => (
-  <header className="bg-white/90 backdrop-blur-md border-b border-slate-200/90 px-6 sm:px-8 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 lg:sticky lg:top-0 z-20">
+  <header
+    className={`bg-white/90 backdrop-blur-md border-b border-slate-200/90 flex flex-col sm:flex-row sm:items-center justify-between lg:sticky lg:top-0 z-20 ${
+      compact ? 'px-4 sm:px-5 py-2 gap-2' : 'px-6 sm:px-8 py-4 gap-4'
+    }`}
+  >
     <div className="min-w-0">
-      <div className="flex items-center gap-1.5 text-[11px] text-slate-400 font-medium mb-1 flex-wrap">
+      <div
+        className={`flex items-center gap-1.5 text-[11px] text-slate-400 font-medium flex-wrap ${
+          compact ? 'mb-0.5' : 'mb-1'
+        }`}
+      >
         {breadcrumbs.map((crumb, idx) => {
           const isLast = idx === breadcrumbs.length - 1;
           return (
