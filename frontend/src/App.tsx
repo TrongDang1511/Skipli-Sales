@@ -60,8 +60,11 @@ export default function App() {
                 </AdminRoute>
               }
             >
-              {/* Trang Dashboard Tổng Quan Doanh Số (Route /) */}
-              <Route index element={<AdminDashboardPage />} />
+              {/* Mặc định vào thẳng Bàn làm việc Leads Toàn Hệ Thống */}
+              <Route index element={<Navigate to="/leads" replace />} />
+
+              {/* Trang Dashboard Tổng Quan Doanh Số (Route /dashboard) */}
+              <Route path="dashboard" element={<AdminDashboardPage />} />
 
               {/* Trang Quản Trị Nhân Viên Riêng Biệt (Route /users) */}
               <Route path="users" element={<UserManagementPage />} />
@@ -79,15 +82,18 @@ export default function App() {
                 </ProtectedRoute>
               }
             >
-              {/* Trang Dashboard Tổng Quan Hiệu Suất Cá Nhân (Route /workspace) */}
-              <Route index element={<SalesWorkspacePage />} />
+              {/* Mặc định vào thẳng Bàn làm việc Leads Của Tôi */}
+              <Route index element={<Navigate to="/workspace/leads" replace />} />
+
+              {/* Trang Dashboard Tổng Quan Hiệu Suất Cá Nhân (Route /workspace/dashboard) */}
+              <Route path="dashboard" element={<SalesWorkspacePage />} />
 
               {/* Trang Quản Lý Leads Khách Hàng Tiềm Năng (Route /workspace/leads) */}
               <Route path="leads" element={<SalesLeadsPage />} />
             </Route>
 
             {/* Điều hướng mặc định nếu gõ sai đường dẫn */}
-            <Route path="*" element={<Navigate to="/" replace />} />
+            <Route path="*" element={<Navigate to="/leads" replace />} />
           </Routes>
         </AuthProvider>
       </ToastProvider>

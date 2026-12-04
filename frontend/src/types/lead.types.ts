@@ -41,9 +41,9 @@ export const LEAD_STATUS_FILTER_TABS: Array<{
   { key: 'CALLING', label: 'Calling', dotClass: 'bg-blue-600', noteBgClass: 'bg-blue-50 border-blue-300 text-blue-800 hover:bg-blue-100/70', activeBadgeClass: 'bg-blue-600 text-white' },
   { key: 'LOW_INTERESTED', label: 'Low Interest', dotClass: 'bg-yellow-400', noteBgClass: 'bg-yellow-50 border-yellow-300 text-yellow-900 hover:bg-yellow-100/70', activeBadgeClass: 'bg-yellow-400 text-yellow-950' },
   { key: 'HIGH_INTERESTED', label: 'High Interest', dotClass: 'bg-purple-600', noteBgClass: 'bg-purple-50 border-purple-300 text-purple-800 hover:bg-purple-100/70', activeBadgeClass: 'bg-purple-600 text-white' },
-  { key: 'HOT_LEAD', label: 'Hot Leads', dotClass: 'bg-orange-500', noteBgClass: 'bg-orange-50 border-orange-300 text-orange-800 hover:bg-orange-100/70', activeBadgeClass: 'bg-orange-500 text-white' },
+  { key: 'HOT_LEAD', label: 'Hot Leads', dotClass: 'bg-red-600', noteBgClass: 'bg-red-50 border-red-300 text-red-800 hover:bg-red-100/70', activeBadgeClass: 'bg-red-600 text-white' },
   { key: 'WON', label: 'Won', dotClass: 'bg-emerald-600', noteBgClass: 'bg-emerald-50 border-emerald-300 text-emerald-800 hover:bg-emerald-100/70', activeBadgeClass: 'bg-emerald-600 text-white' },
-  { key: 'LOST', label: 'Lost', dotClass: 'bg-red-600', noteBgClass: 'bg-red-50 border-red-300 text-red-800 hover:bg-red-100/70', activeBadgeClass: 'bg-red-600 text-white' },
+  { key: 'LOST', label: 'Lost', dotClass: 'bg-white border border-slate-400', noteBgClass: 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50', activeBadgeClass: 'bg-white text-slate-700 border border-slate-300' },
 ];
 
 export type LeadScheduleFilter = 'ALL' | 'TODAY' | 'OVERDUE' | 'UPCOMING' | 'UNSCHEDULED';
@@ -70,9 +70,12 @@ export interface Lead {
   ownerPhone: string;               // SĐT di động riêng của chủ quán
   cleanOwnerPhone: string;          // 10 chữ số phẳng của SĐT chủ quán
   ownerEmail: string;               // Email liên hệ của quán/chủ quán
+  ownerFacebookUrl?: string;        // Facebook cá nhân của chủ quán
+  websiteUrl?: string;              // Website chính thức của nhà hàng
   googleMapsUrl: string;            // Link Google Maps
   facebookUrl: string;              // Link Fanpage Facebook
   posSystem?: string;               // Hệ thống POS / System đang dùng (Mặc định: Checking...)
+  onlineOrdering?: string[];        // Danh sách nền tảng OO / Delivery (DoorDash, Uber Eats...)
   reviewRating?: number | null;     // Điểm sao trung bình chuẩn Mỹ 0.0 - 5.0 (VD: 4.7)
   reviewCount?: number;             // Số lượng review Google (Mặc định: 0)
   reviewUpdatedAt?: string | null;  // Ngày nhập/cập nhật lượng review (YYYY-MM-DD)
@@ -100,10 +103,13 @@ export interface CreateLeadInput {
   ownerName?: string;               // ⚪ Tùy chọn
   ownerPhone?: string;              // ⚪ Tùy chọn
   ownerEmail?: string;              // ⚪ Tùy chọn
+  ownerFacebookUrl?: string;        // ⚪ Facebook cá nhân của chủ quán
+  websiteUrl?: string;              // ⚪ Website nhà hàng
   googleMapsUrl?: string;           // ⚪ Tùy chọn
   facebookUrl?: string;             // ⚪ Tùy chọn
   status?: LeadStatus;              // ⚪ Mặc định NEW
   posSystem?: string;               // ⚪ Mặc định Checking...
+  onlineOrdering?: string[];        // ⚪ Danh sách nền tảng OO / Delivery
   reviewRating?: number | null;     // ⚪ Điểm sao 0.0 - 5.0
   reviewCount?: number;             // ⚪ Mặc định 0
   reviewUpdatedAt?: string | null;  // ⚪ Ngày cập nhật review (YYYY-MM-DD)
@@ -140,6 +146,8 @@ export interface GetLeadsParams {
   status?: LeadStatus;              // Lọc theo trạng thái
   schedule?: Exclude<LeadScheduleFilter, 'ALL'>; // Lọc theo Lịch gọi
   todayDate?: string;               // Ngày hiện tại YYYY-MM-DD theo múi giờ Client
+  createdFrom?: string;             // Lọc theo ngày tạo từ YYYY-MM-DD
+  createdTo?: string;               // Lọc theo ngày tạo đến YYYY-MM-DD
   state?: string;                   // Lọc theo bang
   search?: string;                  // Từ khóa tìm kiếm (Tên quán, SĐT, Mã TR-...)
   assignedTo?: string;              // Lọc theo Sales phụ trách (dành cho Admin)
@@ -368,10 +376,10 @@ export const LEAD_STATUS_CONFIG: Record<
   HOT_LEAD: {
     label: 'Hot (70-80%)',
     description: '70-80% close probability',
-    bgClass: 'bg-orange-500',
+    bgClass: 'bg-red-600',
     textClass: 'text-white',
-    borderClass: 'border-orange-600',
-    dotColor: 'bg-orange-500',
+    borderClass: 'border-red-700',
+    dotColor: 'bg-red-600',
     isFollowUp: true,
   },
   WON: {
@@ -386,10 +394,10 @@ export const LEAD_STATUS_CONFIG: Record<
   LOST: {
     label: 'Lost (Declined)',
     description: 'Deal lost or declined',
-    bgClass: 'bg-red-600',
-    textClass: 'text-white',
-    borderClass: 'border-red-700',
-    dotColor: 'bg-red-600',
+    bgClass: 'bg-white',
+    textClass: 'text-slate-700',
+    borderClass: 'border-slate-300',
+    dotColor: 'bg-white border border-slate-400',
     isFollowUp: false,
   },
 };
@@ -427,4 +435,32 @@ export const US_STATES = [
   { code: 'NV', name: 'Nevada' },
   { code: 'OR', name: 'Oregon' },
   { code: 'NJ', name: 'New Jersey' },
+];
+
+// 12. DANH SÁCH 10 HỆ THỐNG POS PHỔ BIẾN TẠI MỸ (CHO DROPDOWN + TỰ NHẬP MỚI)
+export const US_POS_SYSTEMS: string[] = [
+  'Toast',
+  'Clover',
+  'Square',
+  'Chowbus',
+  'Lightspeed',
+  'SpotOn',
+  'TouchBistro',
+  'Revel Systems',
+  'Aloha (NCR)',
+  'Micros (Oracle)',
+];
+
+// 13. DANH SÁCH NỀN TẢNG ONLINE ORDERING / DELIVERY PHỔ BIẾN TẠI MỸ (MULTI-SELECT)
+export const US_OO_DELIVERY_PLATFORMS: string[] = [
+  'DoorDash',
+  'Uber Eats',
+  'Grubhub',
+  'Chowbus',
+  'Toast',
+  'Clover',
+  'Menufy',
+  'Slice',
+  'Postmates',
+  'Direct Website',
 ];

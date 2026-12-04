@@ -8,31 +8,24 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import { Calendar } from 'lucide-react';
 import { LeadDataTable } from '../components/lead/LeadDataTable';
 import { LeadPowerWorkspace } from '../components/lead/LeadPowerWorkspace';
+import { LeadCreateSidePanel } from '../components/lead/LeadCreateSidePanel';
 import { ExcelImportModal } from '../components/lead/ExcelImportModal';
-import { PageHeader } from '../components/layout/AppShell';
 import { useSplitPaneWidth } from '../hooks/useSplitPaneWidth';
 import { Lead } from '../types/lead.types';
 
 export const SalesLeadsPage: React.FC = () => {
-  // Định dạng ngày hôm nay theo tiếng Việt chuẩn (VD: "Thứ Hai, 23/11/2026")
-  const rawFormatted = new Intl.DateTimeFormat('vi-VN', {
-    weekday: 'long',
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  }).format(new Date());
-  const displayDate = rawFormatted.charAt(0).toUpperCase() + rawFormatted.slice(1);
-
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
 
-  // State Power Calling Split View + Resizable Divider + Arrow Navigation
+  // State Power Calling Split View + Create Side Panel + Resizable Divider
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
+  const [isCreatePanelOpen, setIsCreatePanelOpen] = useState(false);
   const [visibleLeads, setVisibleLeads] = useState<Lead[]>([]);
-  const { leftWidthPercent, splitContainerRef, startDragging } = useSplitPaneWidth(60);
+  const { leftWidthPercent, setLeftWidthPercent, splitContainerRef, startDragging } =
+    useSplitPaneWidth(60, 45, 80);
+  const isRightPanelOpen = isCreatePanelOpen || Boolean(selectedLead);
 
   // Phím tắt mũi tên Lên/Xuống để chuyển nhanh giữa các Lead trong bảng trái
   useEffect(() => {
@@ -59,42 +52,42 @@ export const SalesLeadsPage: React.FC = () => {
 
   return (
     <div className="flex-1 flex flex-col min-w-0">
-      <PageHeader
-        breadcrumbs={['Bàn Làm Việc', 'Tiếp Cận Nhà Hàng', 'Leads Của Tôi']}
-        title="Leads Của Tôi"
-        actions={
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-xs text-slate-700 font-medium">
-            <Calendar className="w-3.5 h-3.5 text-slate-400" />
-            <span>{displayDate}</span>
-          </div>
-        }
-      />
-
-      {/* MAIN CONTENT: TẬP TRUNG 100% CHO BẢNG EXCEL SHEET */}
-      <main className="p-4 sm:p-5 space-y-4">
+      {/* MAIN CONTENT: ĐÔN SÁT LÊN TRÊN, TẬP TRUNG 100% CHO BẢNG & WORKSPACE */}
+      <main className="p-2 sm:p-2.5 space-y-2 flex-1 min-w-0">
         {/* SPLIT VIEW POWER CALLING: BẢNG TRÁI + WORKSPACE PHẢI */}
         <div
           ref={splitContainerRef}
-          className="flex flex-col lg:flex-row items-start gap-4 lg:gap-0"
+          className="flex flex-col lg:flex-row items-stretch gap-4 lg:gap-0 min-h-[calc(100vh-20px)]"
         >
           <div
             className="w-full min-w-0 transition-[width] duration-150"
             style={
-              selectedLead && typeof window !== 'undefined' && window.innerWidth >= 1024
+              isRightPanelOpen && typeof window !== 'undefined' && window.innerWidth >= 1024
                 ? { width: `${leftWidthPercent}%` }
                 : undefined
             }
           >
             <LeadDataTable
               onOpenImportModal={() => setIsImportModalOpen(true)}
+              onOpenCreatePanel={() => {
+                setSelectedLead(null);
+                setIsCreatePanelOpen(true);
+                setLeftWidthPercent(74);
+              }}
               refreshTrigger={refreshTrigger}
               selectedLeadId={selectedLead?.id || null}
-              onSelectLead={(lead) => setSelectedLead(lead)}
+              onSelectLead={(lead) => {
+                if (!selectedLead) {
+                  setLeftWidthPercent(60);
+                }
+                setIsCreatePanelOpen(false);
+                setSelectedLead(lead);
+              }}
               onLeadsLoaded={(items) => setVisibleLeads(items)}
             />
           </div>
 
-          {selectedLead && (
+          {isRightPanelOpen && (
             <>
               {/* Thanh chia kéo giãn (chỉ hiện trên màn hình lớn) */}
               <div
@@ -105,15 +98,32 @@ export const SalesLeadsPage: React.FC = () => {
                 <div className="w-1 h-14 rounded-full bg-slate-200 group-hover:bg-sky-500 transition-colors" />
               </div>
 
-              <div className="w-full lg:flex-1 min-w-0">
-                <LeadPowerWorkspace
-                  lead={selectedLead}
-                  onClose={() => setSelectedLead(null)}
-                  onLeadSynced={(updatedLead) => {
-                    setSelectedLead(updatedLead);
-                    setRefreshTrigger((prev) => prev + 1);
-                  }}
-                />
+              <div className="w-full lg:flex-1 min-w-0 lg:relative">
+                <div className="lg:absolute lg:inset-0 flex flex-col">
+                  {isCreatePanelOpen ? (
+                    <LeadCreateSidePanel
+                      onClose={() => setIsCreatePanelOpen(false)}
+                      onLeadCreated={(created, keepOpen) => {
+                        if (!keepOpen) {
+                          setIsCreatePanelOpen(false);
+                          setSelectedLead(created);
+                        }
+                        setRefreshTrigger((prev) => prev + 1);
+                      }}
+                    />
+                  ) : (
+                    selectedLead && (
+                      <LeadPowerWorkspace
+                        lead={selectedLead}
+                        onClose={() => setSelectedLead(null)}
+                        onLeadSynced={(updatedLead) => {
+                          setSelectedLead(updatedLead);
+                          setRefreshTrigger((prev) => prev + 1);
+                        }}
+                      />
+                    )
+                  )}
+                </div>
               </div>
             </>
           )}

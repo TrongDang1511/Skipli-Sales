@@ -28,20 +28,6 @@ export const SalesLayout: React.FC = () => {
 
   const navGroups: NavGroupConfig[] = [
     {
-      title: 'TỔNG QUAN CÁ NHÂN',
-      items: [
-        {
-          id: 'workspace',
-          label: 'Tổng Quan Hiệu Suất',
-          path: '/workspace',
-          icon: LayoutDashboard,
-          isActive:
-            location.pathname === '/workspace' || location.pathname === '/workspace/',
-          badgeTone: 'dot',
-        },
-      ],
-    },
-    {
       title: 'TIẾP CẬN NHÀ HÀNG',
       items: [
         {
@@ -57,12 +43,25 @@ export const SalesLayout: React.FC = () => {
         },
       ],
     },
+    {
+      title: 'TỔNG QUAN CÁ NHÂN',
+      items: [
+        {
+          id: 'workspace',
+          label: 'Tổng Quan Hiệu Suất',
+          path: '/workspace/dashboard',
+          icon: LayoutDashboard,
+          isActive: location.pathname.startsWith('/workspace/dashboard'),
+          badgeTone: 'dot',
+        },
+      ],
+    },
   ];
 
   return (
     <AppShell
       workspaceLabel="SALES REP WORKSPACE"
-      homePath="/workspace"
+      homePath="/workspace/leads"
       navGroups={navGroups}
       userDisplayName={user?.fullName || 'Chuyên Viên Sales'}
       userAvatarText={getInitials(user?.fullName, 'SR')}

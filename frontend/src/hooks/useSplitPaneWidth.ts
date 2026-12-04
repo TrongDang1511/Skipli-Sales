@@ -3,7 +3,7 @@ import { useState, useEffect, useRef } from 'react';
 /**
  * Hook quản lý kéo giãn độ rộng 2 khung Split View (Bảng trái % + Timeline phải)
  */
-export function useSplitPaneWidth(defaultPercent = 60, minPercent = 45, maxPercent = 75) {
+export function useSplitPaneWidth(defaultPercent = 74, minPercent = 45, maxPercent = 80) {
   const [leftWidthPercent, setLeftWidthPercent] = useState(defaultPercent);
   const splitContainerRef = useRef<HTMLDivElement | null>(null);
   const isDraggingRef = useRef(false);
@@ -37,5 +37,5 @@ export function useSplitPaneWidth(defaultPercent = 60, minPercent = 45, maxPerce
     document.body.style.cursor = 'col-resize';
   };
 
-  return { leftWidthPercent, splitContainerRef, startDragging };
+  return { leftWidthPercent, setLeftWidthPercent, splitContainerRef, startDragging };
 }

@@ -18,9 +18,9 @@ import {
   Globe,
   Share2,
   FileSpreadsheet,
-  Download,
   Pencil,
   Pin,
+  Plus,
 } from 'lucide-react';
 import { leadApi, extractApiErrorMessage } from '../../services/lead.api';
 import {
@@ -39,16 +39,15 @@ import {
 } from '../../types/lead.types';
 import { useToast } from '../../contexts/ToastContext';
 import { LeadSheetTabs } from './LeadSheetTabs';
+import { CreatedDateRangePicker } from './CreatedDateRangePicker';
 import { EditableExcelCell } from './EditableExcelCell';
 import { PhoneActionCell } from './PhoneActionCell';
-import { LeadTopWorkspaceBar, TopWorkspaceMode } from './LeadTopWorkspaceBar';
 import { formatUsPhoneNumber } from '../../utils/phone';
 import { useResizableColumns } from '../../hooks/useResizableColumns';
 import { usePinnedColumns } from '../../hooks/usePinnedColumns';
 import { WonDealModal } from './WonDealModal';
 import { LostReasonModal } from './LostReasonModal';
 import { getLocalDateString } from '@/lib/utils';
-import { exportLeadsToExcel } from '../../utils/excelLeadParser';
 
 const VALID_STATUS_FILTERS: LeadStatusFilterKey[] = [
   'ALL',
@@ -99,6 +98,8 @@ const SALES_DEFAULT_COL_WIDTHS: Record<string, number> = {
   posSystem: 125,
   address: 185,
   ownerEmail: 175,
+  ownerFacebookUrl: 135,
+  websiteUrl: 155,
   googleMapsUrl: 135,
   facebookUrl: 135,
   reviewCount: 120,
@@ -129,7 +130,9 @@ const SALES_TABLE_COLUMNS: Array<{
   { key: 'posSystem', label: 'POS / System', resizable: true },
   { key: 'address', label: 'Address', resizable: true },
   { key: 'ownerEmail', label: 'Email', resizable: true },
-  { key: 'googleMapsUrl', label: 'Google Maps', resizable: true },
+  { key: 'ownerFacebookUrl', label: 'FB Chủ', resizable: true },
+  { key: 'websiteUrl', label: 'Website', resizable: true },
+  { key: 'googleMapsUrl', label: 'Google Listing', resizable: true },
   { key: 'facebookUrl', label: 'Facebook', resizable: true },
   { key: 'reviewCount', label: 'Review #', center: true, resizable: true },
   { key: 'aiEvaluation', label: 'AI Evaluation / Research Note', resizable: true },
@@ -140,6 +143,7 @@ const SALES_TABLE_COLUMNS: Array<{
 
 interface LeadDataTableProps {
   onOpenImportModal?: () => void;
+  onOpenCreatePanel?: () => void;
   refreshTrigger?: number;
   onLeadUpdated?: () => void;
   selectedLeadId?: string | null;
@@ -149,6 +153,7 @@ interface LeadDataTableProps {
 
 export const LeadDataTable: React.FC<LeadDataTableProps> = ({
   onOpenImportModal,
+  onOpenCreatePanel,
   refreshTrigger = 0,
   onLeadUpdated,
   selectedLeadId = null,
@@ -172,7 +177,6 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
   const [statusCounts, setStatusCounts] = useState<LeadStatusCounts>(EMPTY_COUNTS);
   const [isLoading, setIsLoading] = useState(true);
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
-  const [isExporting, setIsExporting] = useState(false);
 
   // State bộ lọc
   const [activeStatus, setActiveStatus] = useState<LeadStatusFilterKey>(() =>
@@ -184,14 +188,14 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [stateFilter, setStateFilter] = useState<string>('');
+  const [createdDateRange, setCreatedDateRange] = useState<{
+    createdFrom?: string;
+    createdTo?: string;
+  }>({});
 
   // Popup Won / Lost
   const [wonModalLead, setWonModalLead] = useState<Lead | null>(null);
   const [lostModalLead, setLostModalLead] = useState<Lead | null>(null);
-
-  // Khung 2 hàng ngang phía trên (Xem chi tiết dòng đang chọn / Thêm Lead mới)
-  const [topBarMode, setTopBarMode] = useState<TopWorkspaceMode>('closed');
-  const [viewingLead, setViewingLead] = useState<Lead | null>(null);
 
   // Kéo giãn độ rộng cột & khóa cứng (sticky left) tùy biến theo người dùng
   const { widths, startResize, totalWidth } = useResizableColumns(
@@ -240,6 +244,8 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
       if (scheduleFilter !== 'ALL') params.schedule = scheduleFilter;
       if (debouncedSearch) params.search = debouncedSearch;
       if (stateFilter) params.state = stateFilter;
+      if (createdDateRange.createdFrom) params.createdFrom = createdDateRange.createdFrom;
+      if (createdDateRange.createdTo) params.createdTo = createdDateRange.createdTo;
 
       const res = await leadApi.getLeads(params);
       const loadedItems = res.items || [];
@@ -255,7 +261,7 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
     } finally {
       setIsLoading(false);
     }
-  }, [activeStatus, scheduleFilter, debouncedSearch, stateFilter, today]);
+  }, [activeStatus, scheduleFilter, debouncedSearch, stateFilter, createdDateRange, today]);
 
   useEffect(() => {
     fetchLeads();
@@ -306,7 +312,6 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
         }
         return prev.map((item) => (item.id === lead.id ? savedLead : item));
       });
-      setViewingLead((prev) => (prev?.id === lead.id ? savedLead : prev));
       if (successMessage) toastRef.current.success(successMessage);
       onLeadUpdatedRef.current?.();
     } catch (err: any) {
@@ -397,18 +402,6 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
     }
   };
 
-  const handleExportExcel = async () => {
-    setIsExporting(true);
-    try {
-      exportLeadsToExcel(leads, 'Skipli_Sales_Leads');
-      toastRef.current.success('Đã xuất file Excel thành công!');
-    } catch (err: any) {
-      toastRef.current.error(extractApiErrorMessage(err));
-    } finally {
-      setIsExporting(false);
-    }
-  };
-
   const activeStatusLabel =
     LEAD_STATUS_FILTER_TABS.find((t) => t.key === activeStatus)?.label || activeStatus;
 
@@ -423,10 +416,10 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
         }}
       />
 
-      {/* 2. TOOLBAR TÌM KIẾM, BỘ LỌC & HÀNH ĐỘNG */}
-      <div className="p-3 border-b border-slate-200 bg-white flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5">
-        <div className="flex flex-wrap items-center gap-2 flex-1">
-          <div className="relative flex-1 min-w-[210px] max-w-xs">
+      {/* 2. TOOLBAR TÌM KIẾM, BỘ LỌC & HÀNH ĐỘNG (GỌN 1 HÀNG) */}
+      <div className="p-2.5 border-b border-slate-200 bg-white flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1.5 flex-1 min-w-0">
+          <div className="relative flex-1 min-w-[130px] max-w-[210px]">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
@@ -461,6 +454,12 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
               </option>
             ))}
           </select>
+
+          <CreatedDateRangePicker
+            createdFrom={createdDateRange.createdFrom}
+            createdTo={createdDateRange.createdTo}
+            onChange={setCreatedDateRange}
+          />
         </div>
 
         <div className="flex items-center gap-2 flex-wrap justify-end">
@@ -484,42 +483,22 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
             </button>
           )}
 
-          <button
-            type="button"
-            onClick={handleExportExcel}
-            disabled={isExporting}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 cursor-pointer"
-          >
-            <Download className="w-3.5 h-3.5 text-sky-600" />
-            <span>Xuất Excel</span>
-          </button>
+          {onOpenCreatePanel && (
+            <button
+              type="button"
+              onClick={onOpenCreatePanel}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs cursor-pointer transition-colors"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Thêm Lead</span>
+            </button>
+          )}
 
         </div>
       </div>
 
-      {/* 2.5 KHUNG XEM CHI TIẾT & THÊM LEAD MỚI 2 HÀNG NGANG (KHÔNG CHE BẢNG) */}
-      <LeadTopWorkspaceBar
-        mode={topBarMode}
-        viewingLead={leads.find((l) => l.id === viewingLead?.id) || viewingLead}
-        onChangeMode={setTopBarMode}
-        onInlineUpdate={handleInlineUpdate}
-        onInlinePhoneSave={handleInlinePhoneSave}
-        onStatusChange={handleStatusChange}
-        onOpenTimeline={(lead) => onSelectLead?.(lead)}
-        onLeadCreated={(created) => {
-          setLeads((prev) => [created, ...prev]);
-          setStatusCounts((prev) => ({
-            ...prev,
-            ALL: prev.ALL + 1,
-            [created.status]: (prev[created.status] || 0) + 1,
-          }));
-          setViewingLead(created);
-          onLeadUpdatedRef.current?.();
-        }}
-      />
-
-      {/* 3. BẢNG EXCEL SHEET ĐẦY ĐỦ CỘT (GHIM 6 CỘT TRÁI + KÉO GIÃN ĐỘ RỘNG CỘT) */}
-      <div className="overflow-x-auto max-h-[calc(100vh-250px)] overflow-y-auto">
+      {/* 3. BẢNG EXCEL SHEET ĐẦY ĐỦ CỘT (GHIM LINH HOẠT + KÉO GIÃN ĐỘ RỘNG CỘT) */}
+      <div className="overflow-x-auto max-h-[calc(100vh-205px)] overflow-y-auto">
         <table
           className="table-fixed border-collapse text-left text-xs"
           style={{ width: totalWidth, minWidth: totalWidth }}
@@ -593,14 +572,14 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
           <tbody className="divide-y divide-slate-200">
             {!hasLoadedOnce && isLoading ? (
               <tr>
-                <td colSpan={21} className="py-12 text-center text-slate-400">
+                <td colSpan={23} className="py-12 text-center text-slate-400">
                   <Loader2 className="w-5 h-5 animate-spin inline-block mr-2 text-sky-500" />
                   Đang tải bảng dữ liệu...
                 </td>
               </tr>
             ) : leads.length === 0 ? (
               <tr>
-                <td colSpan={21} className="py-14 text-center text-slate-500">
+                <td colSpan={23} className="py-14 text-center text-slate-500">
                   <div className="font-semibold text-sm text-slate-700">
                     {activeStatus === 'ALL'
                       ? 'Chưa có nhà hàng nào phù hợp bộ lọc hiện tại.'
@@ -628,32 +607,33 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
                 return (
                   <tr
                     key={lead.id}
-                    onClick={() => {
-                      setViewingLead(lead);
-                      setTopBarMode('view');
-                      // Nếu Timeline Note đang mở -> tự động chuyển Timeline sang dòng Lead đang chọn
-                      if (selectedLeadId) {
-                        onSelectLead?.(lead);
-                      }
-                    }}
+                    onClick={() => onSelectLead?.(lead)}
                     className={`group transition-colors cursor-pointer ${
-                      isSelected || viewingLead?.id === lead.id
-                        ? 'bg-sky-50'
-                        : 'hover:bg-slate-50 bg-white'
+                      isSelected ? 'bg-sky-50' : 'hover:bg-slate-50 bg-white'
                     }`}
                   >
-                    {/* 1. Business Name */}
+                    {/* 1. Business Name + Chấm màu trạng thái nhanh */}
                     <td
                       style={getCellPinProps('restaurantName', stickyBg).style}
                       className={`${getCellPinProps('restaurantName', stickyBg).pinClass} px-2.5 py-2 font-semibold text-slate-900 overflow-hidden`}
                     >
-                      <EditableExcelCell
-                        value={lead.restaurantName}
-                        onSave={(val) => {
-                          if (!val.trim()) return;
-                          return handleInlineUpdate(lead, { restaurantName: val.trim() });
-                        }}
-                      />
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className={`w-2.5 h-2.5 rounded-full shrink-0 ${
+                            statusCfg?.dotColor || 'bg-slate-400'
+                          }`}
+                          title={statusCfg?.label || lead.status}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <EditableExcelCell
+                            value={lead.restaurantName}
+                            onSave={(val) => {
+                              if (!val.trim()) return;
+                              return handleInlineUpdate(lead, { restaurantName: val.trim() });
+                            }}
+                          />
+                        </div>
+                      </div>
                     </td>
 
                     {/* 2. State */}
@@ -899,6 +879,56 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
                       />
                     </td>
 
+                    {/* 13.1 FB Chủ */}
+                    <td className="px-2.5 py-2 border-r border-slate-200/80">
+                      <div className="flex items-center gap-1">
+                        <EditableExcelCell
+                          value={lead.ownerFacebookUrl || ''}
+                          className="flex-1 max-w-[100px]"
+                          onSave={(val) => handleInlineUpdate(lead, { ownerFacebookUrl: val.trim() })}
+                        />
+                        {lead.ownerFacebookUrl && (
+                          <a
+                            href={lead.ownerFacebookUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            className="p-1 text-indigo-600 hover:text-indigo-800 shrink-0"
+                            title="Mở Facebook chủ quán"
+                          >
+                            <Share2 className="w-3.5 h-3.5" />
+                          </a>
+                        )}
+                      </div>
+                    </td>
+
+                    {/* 13.2 Website */}
+                    <td className="px-2.5 py-2 border-r border-slate-200/80">
+                      <div className="flex items-center gap-1">
+                        <EditableExcelCell
+                          value={lead.websiteUrl || ''}
+                          className="flex-1 max-w-[120px]"
+                          onSave={(val) => handleInlineUpdate(lead, { websiteUrl: val.trim() })}
+                        />
+                        {lead.websiteUrl && (
+                          <a
+                            href={
+                              /^https?:\/\//i.test(lead.websiteUrl)
+                                ? lead.websiteUrl
+                                : `https://${lead.websiteUrl}`
+                            }
+                            target="_blank"
+                            rel="noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            className="p-1 text-sky-600 hover:text-sky-800 shrink-0"
+                            title="Mở Website nhà hàng"
+                          >
+                            <Globe className="w-3.5 h-3.5" />
+                          </a>
+                        )}
+                      </div>
+                    </td>
+
                     {/* 14. Google Maps */}
                     <td className="px-2.5 py-2 border-r border-slate-200/80">
                       <div className="flex items-center gap-1">
@@ -913,7 +943,7 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
                             target="_blank"
                             rel="noreferrer"
                             className="p-1 text-sky-600 hover:text-sky-800 shrink-0"
-                            title="Mở Google Maps"
+                            title="Mở Google Listing"
                           >
                             <Globe className="w-3.5 h-3.5" />
                           </a>
