@@ -30,12 +30,14 @@ import {
   ChevronUp,
   ChevronDown,
   Facebook,
+  Pin,
 } from 'lucide-react';
 import { LandlinePhoneIcon } from './PhoneActionCell';
 import { EditableExcelCell } from './EditableExcelCell';
 import { ReviewCell } from './ReviewCell';
 import { LeadIdBadge } from './LeadIdBadge';
 import { PosSystemPicker, OoDeliveryMultiPicker } from './LeadSystemPickers';
+import { usePinnedLeads } from '../../hooks/usePinnedLeads';
 import {
   Lead,
   LeadNote,
@@ -101,11 +103,46 @@ export const LeadPowerWorkspace: React.FC<LeadPowerWorkspaceProps> = ({
   const statusMenuRef = useRef<HTMLDivElement | null>(null);
   const callResultMenuRef = useRef<HTMLDivElement | null>(null);
   const nextCallInputRef = useRef<HTMLInputElement | null>(null);
+  const iconClickTimerRef = useRef<number | null>(null);
+  const quickLinkInputRef = useRef<HTMLInputElement | null>(null);
   const [isContactCollapsed, setIsContactCollapsed] = useState(false);
   const [isExtraInfoOpen, setIsExtraInfoOpen] = useState(false);
   const [isStatusMenuOpen, setIsStatusMenuOpen] = useState(false);
   const [isCallResultMenuOpen, setIsCallResultMenuOpen] = useState(false);
+  const [editingQuickField, setEditingQuickField] = useState<
+    'ownerFacebookUrl' | 'websiteUrl' | 'ownerEmail' | 'facebookUrl' | null
+  >(null);
+  const [editingQuickValue, setEditingQuickValue] = useState('');
+  const { isLeadPinned, togglePinLead } = usePinnedLeads();
+  const isPinned = isLeadPinned(lead.id);
   const today = getLocalDateString();
+
+  useEffect(() => {
+    setEditingQuickField(null);
+    setEditingQuickValue('');
+  }, [lead.id]);
+
+  useEffect(() => {
+    if (editingQuickField) {
+      setTimeout(() => quickLinkInputRef.current?.focus(), 30);
+    }
+  }, [editingQuickField]);
+
+  const openQuickFieldEditor = (
+    field: 'ownerFacebookUrl' | 'websiteUrl' | 'ownerEmail' | 'facebookUrl',
+    currentVal?: string
+  ) => {
+    setEditingQuickField(field);
+    setEditingQuickValue(currentVal || '');
+  };
+
+  const saveQuickFieldEditor = async () => {
+    if (!editingQuickField) return;
+    const field = editingQuickField;
+    const trimmed = editingQuickValue.trim();
+    setEditingQuickField(null);
+    await handleFieldUpdate({ [field]: trimmed });
+  };
 
   useEffect(() => {
     const handleOutside = (e: MouseEvent) => {
@@ -252,10 +289,10 @@ export const LeadPowerWorkspace: React.FC<LeadPowerWorkspaceProps> = ({
           : 'h-full'
       )}
     >
-      {/* 1. HEADER TINH GỌN: TÊN QUÁN + CHẤM MÀU TRẠNG THÁI (KHÔNG CHỮ) + HOTLINE + GOOGLE LISTING */}
-      <div className="px-3.5 py-2 border-b border-slate-100 space-y-2 shrink-0 bg-white">
-        <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0 flex-1 flex items-center gap-2">
+      {/* 1. HEADER TINH GỌN: TÊN QUÁN + STATUS PILL + STATE + PIN + HOTLINE / OWNER PHONE / GOOGLE LISTING */}
+      <div className="px-3 py-2 border-b border-slate-100 space-y-1.5 shrink-0 bg-white">
+        <div className="flex items-center justify-between gap-1.5">
+          <div className="min-w-0 flex-1 flex items-center gap-1.5">
             <div className="text-[15px] font-black text-slate-900 leading-tight min-w-0 truncate">
               <EditableExcelCell
                 value={lead.restaurantName}
@@ -266,19 +303,20 @@ export const LeadPowerWorkspace: React.FC<LeadPowerWorkspaceProps> = ({
               />
             </div>
 
-            {/* Chỉ hiển thị DẤU CHẤM MÀU tương ứng trạng thái (không để chữ) */}
+            {/* Pill Status có màu + tên + mũi tên xổ xuống (menu có chấm màu trước, tick sau) */}
             <div ref={statusMenuRef} className="relative shrink-0">
               <button
                 type="button"
                 onClick={() => setIsStatusMenuOpen((prev) => !prev)}
-                title={`Status: ${statusConf.label} (Click để đổi)`}
-                className="p-1 rounded-full hover:bg-slate-100 cursor-pointer flex items-center justify-center"
+                title="Đổi trạng thái Lead"
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-bold cursor-pointer transition-colors ${statusConf.bgClass} ${statusConf.textClass} ${statusConf.borderClass}`}
               >
-                <span className={`w-3 h-3 rounded-full ${statusConf.dotColor}`} />
+                <span className="max-w-[115px] truncate">{statusConf.label}</span>
+                <ChevronDown className="w-3 h-3 shrink-0 opacity-85" />
               </button>
 
               {isStatusMenuOpen && (
-                <div className="absolute left-0 mt-1 z-50 w-44 bg-white border border-slate-200 rounded-xl shadow-lg py-1">
+                <div className="absolute left-0 mt-1 z-50 w-48 bg-white border border-slate-200 rounded-xl shadow-lg py-1">
                   {ALL_STATUS_OPTIONS.map((st) => {
                     const cfg = LEAD_STATUS_CONFIG[st];
                     const isCurrent = lead.status === st;
@@ -290,12 +328,15 @@ export const LeadPowerWorkspace: React.FC<LeadPowerWorkspaceProps> = ({
                           setIsStatusMenuOpen(false);
                           handleStatusQuickChange(st);
                         }}
-                        className={`w-full px-3 py-1.5 text-left text-xs flex items-center gap-2 cursor-pointer transition-colors ${
+                        className={`w-full px-3 py-1.5 text-left text-xs flex items-center justify-between gap-2 cursor-pointer transition-colors ${
                           isCurrent ? 'bg-slate-100 font-bold text-slate-900' : 'text-slate-700 hover:bg-slate-50'
                         }`}
                       >
-                        <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${cfg.dotColor}`} />
-                        <span className="truncate">{cfg.label}</span>
+                        <span className="flex items-center gap-2 min-w-0">
+                          <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${cfg.dotColor}`} />
+                          <span className="truncate">{cfg.label}</span>
+                        </span>
+                        {isCurrent && <Check className="w-3.5 h-3.5 text-blue-600 shrink-0" />}
                       </button>
                     );
                   })}
@@ -318,7 +359,27 @@ export const LeadPowerWorkspace: React.FC<LeadPowerWorkspaceProps> = ({
             </select>
           </div>
 
-          <div className="flex items-center gap-1 shrink-0">
+          <div className="flex items-center gap-0.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                const pinnedNow = togglePinLead(lead.id);
+                toast.success(
+                  pinnedNow
+                    ? `Đã ghim "${lead.restaurantName}" lên đầu danh sách`
+                    : `Đã bỏ ghim "${lead.restaurantName}"`
+                );
+              }}
+              title={isPinned ? 'Bỏ ghim nhà hàng này' : 'Ghim nhà hàng ưu tiên lên đầu'}
+              className={`p-1 rounded-lg cursor-pointer transition-colors ${
+                isPinned
+                  ? 'text-amber-500 bg-amber-50 hover:bg-amber-100'
+                  : 'text-slate-400 hover:text-amber-500 hover:bg-slate-100'
+              }`}
+            >
+              <Pin className={`w-3.5 h-3.5 ${isPinned ? 'fill-amber-400' : ''}`} />
+            </button>
+
             <button
               type="button"
               onClick={() => setIsContactCollapsed((prev) => !prev)}
@@ -344,22 +405,22 @@ export const LeadPowerWorkspace: React.FC<LeadPowerWorkspaceProps> = ({
           </div>
         </div>
 
-        {/* Hàng 2: Hotline + Owner Phone (ở giữa) + Google Listing */}
-        <div className="flex items-center gap-1.5 flex-wrap">
+        {/* Hàng 2: Hotline + Owner Phone + Google Listing gọn trên 1 hàng */}
+        <div className="flex items-center gap-1.5 flex-wrap sm:flex-nowrap">
           <button
             type="button"
             onClick={() =>
               handleCopyText('hotline', lead.hotline || lead.cleanPhone, 'Hotline')
             }
             title="Hotline (Click để copy)"
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-mono font-bold shadow-2xs cursor-pointer transition-colors"
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-mono font-bold shadow-2xs cursor-pointer transition-colors whitespace-nowrap"
           >
-            <LandlinePhoneIcon className="w-3 h-3 text-blue-100" />
+            <LandlinePhoneIcon className="w-3 h-3 text-blue-100 shrink-0" />
             <span>{lead.hotline || lead.cleanPhone}</span>
             {copiedTarget === 'hotline' ? (
-              <Check className="w-3 h-3 text-emerald-300" />
+              <Check className="w-3 h-3 text-emerald-300 shrink-0" />
             ) : (
-              <Copy className="w-3 h-3 text-blue-200" />
+              <Copy className="w-3 h-3 text-blue-200 shrink-0" />
             )}
           </button>
 
@@ -368,26 +429,24 @@ export const LeadPowerWorkspace: React.FC<LeadPowerWorkspaceProps> = ({
               type="button"
               onClick={() => handleCopyText('owner', lead.ownerPhone!, 'Owner Phone')}
               title="Owner Phone (Click để copy)"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800 text-[11px] font-mono font-bold cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800 text-[11px] font-mono font-bold cursor-pointer transition-colors whitespace-nowrap"
             >
-              <Smartphone className="w-3 h-3 text-slate-500" />
+              <Smartphone className="w-3 h-3 text-slate-500 shrink-0" />
               <span>{lead.ownerPhone}</span>
               {copiedTarget === 'owner' ? (
-                <Check className="w-3 h-3 text-emerald-600" />
+                <Check className="w-3 h-3 text-emerald-600 shrink-0" />
               ) : (
-                <Copy className="w-3 h-3 text-slate-400" />
+                <Copy className="w-3 h-3 text-slate-400 shrink-0" />
               )}
             </button>
           ) : (
             <button
               type="button"
-              onClick={() => {
-                setIsContactCollapsed(false);
-              }}
+              onClick={() => setIsContactCollapsed(false)}
               title="Chưa có Owner Phone"
-              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-dashed border-slate-200 text-[11px] text-slate-400 hover:bg-slate-50 cursor-pointer"
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-dashed border-slate-200 text-[11px] text-slate-400 hover:bg-slate-50 cursor-pointer whitespace-nowrap"
             >
-              <Smartphone className="w-3 h-3" />
+              <Smartphone className="w-3 h-3 shrink-0" />
               <span>Owner Phone</span>
             </button>
           )}
@@ -398,11 +457,11 @@ export const LeadPowerWorkspace: React.FC<LeadPowerWorkspaceProps> = ({
               target="_blank"
               rel="noreferrer"
               title={`Open Google Listing: ${lead.googleMapsUrl}`}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-sky-50 hover:border-sky-300 text-sky-700 text-[11px] font-bold transition-colors"
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200 bg-white hover:bg-sky-50 hover:border-sky-300 text-sky-700 text-[11px] font-bold transition-colors whitespace-nowrap shrink-0"
             >
-              <MapPin className="w-3 h-3 text-sky-600" />
+              <MapPin className="w-3 h-3 text-sky-600 shrink-0" />
               <span>Google Listing</span>
-              <ExternalLink className="w-2.5 h-2.5 text-sky-500" />
+              <ExternalLink className="w-2.5 h-2.5 text-sky-500 shrink-0" />
             </a>
           ) : (
             <button
@@ -412,15 +471,15 @@ export const LeadPowerWorkspace: React.FC<LeadPowerWorkspaceProps> = ({
                 setIsExtraInfoOpen(true);
               }}
               title="Chưa có link Google Listing (Bấm để thêm trong Thông tin phụ)"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-dashed border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-400 text-[11px] font-medium cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-dashed border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-400 text-[11px] font-medium cursor-pointer transition-colors whitespace-nowrap shrink-0"
             >
-              <MapPin className="w-3 h-3" />
+              <MapPin className="w-3 h-3 shrink-0" />
               <span>Google Listing</span>
             </button>
           )}
 
           {isUpdatingField && (
-            <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-500 ml-auto" />
+            <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-500 ml-auto shrink-0" />
           )}
         </div>
       </div>
@@ -428,7 +487,7 @@ export const LeadPowerWorkspace: React.FC<LeadPowerWorkspaceProps> = ({
       {/* VÙNG GIỮA: THÔNG TIN CHÍNH TINH GỌN + DROPDOWN THÔNG TIN PHỤ + DANH SÁCH NOTE */}
       <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
         {!isContactCollapsed && (
-          <div className="px-3.5 py-2 space-y-2 shrink-0 overflow-y-auto max-h-[45%] border-b border-slate-200/80 bg-white">
+          <div className="px-3.5 py-2 space-y-2 shrink-0 overflow-y-auto max-h-[38%] border-b border-slate-200/80 bg-white">
             {/* Hàng 3: Owner Name (trái) + Owner Phone (phải) */}
             <div className="grid grid-cols-2 gap-3 text-xs">
               <div className="min-w-0">
@@ -496,60 +555,102 @@ export const LeadPowerWorkspace: React.FC<LeadPowerWorkspaceProps> = ({
               </div>
             </div>
 
-            {/* Hàng 5: Hàng icon liên kết nhanh (FB Chủ, Website, Email, Fanpage Quán) + Nút xổ Thông tin phụ */}
-            <div className="flex items-center justify-between gap-2 pt-0.5">
-              <div className="flex items-center gap-1.5">
-                {/* Icon Facebook cá nhân chủ */}
-                {lead.ownerFacebookUrl ? (
-                  <a
-                    href={normalizeHref(lead.ownerFacebookUrl)}
-                    target="_blank"
-                    rel="noreferrer"
-                    title={`Facebook chủ: ${lead.ownerFacebookUrl}`}
-                    className="p-1.5 rounded-lg bg-indigo-50 text-indigo-600 hover:bg-indigo-100 border border-indigo-200/70 transition-colors"
-                  >
-                    <Facebook className="w-3.5 h-3.5" />
-                  </a>
-                ) : (
+            {/* Hàng 5: 4 Icon liên kết (Click thêm khi trống / Double-click để sửa) + Thông tin phụ */}
+            <div className="space-y-1.5 pt-0.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  {/* Icon 1: Owner Facebook */}
                   <button
                     type="button"
-                    onClick={() => setIsExtraInfoOpen(true)}
-                    title="Chưa có Facebook chủ (Bấm để thêm)"
-                    className="p-1.5 rounded-lg bg-slate-50 text-slate-300 hover:text-slate-500 border border-slate-200/70 cursor-pointer transition-colors"
+                    onClick={() => {
+                      if (!lead.ownerFacebookUrl) {
+                        openQuickFieldEditor('ownerFacebookUrl', '');
+                        return;
+                      }
+                      if (iconClickTimerRef.current) clearTimeout(iconClickTimerRef.current);
+                      iconClickTimerRef.current = window.setTimeout(() => {
+                        window.open(normalizeHref(lead.ownerFacebookUrl), '_blank', 'noreferrer');
+                      }, 210);
+                    }}
+                    onDoubleClick={(e) => {
+                      e.preventDefault();
+                      if (iconClickTimerRef.current) clearTimeout(iconClickTimerRef.current);
+                      openQuickFieldEditor('ownerFacebookUrl', lead.ownerFacebookUrl);
+                    }}
+                    title={
+                      lead.ownerFacebookUrl
+                        ? `Owner FB: ${lead.ownerFacebookUrl} (Click mở • Double-click sửa)`
+                        : 'Click để thêm Owner Facebook'
+                    }
+                    className={`p-1.5 rounded-lg border cursor-pointer transition-colors ${
+                      lead.ownerFacebookUrl
+                        ? 'bg-indigo-50 text-indigo-600 hover:bg-indigo-100 border-indigo-200/70'
+                        : 'bg-slate-50 text-slate-300 hover:text-slate-500 border-slate-200/70'
+                    }`}
                   >
                     <Facebook className="w-3.5 h-3.5" />
                   </button>
-                )}
 
-                {/* Icon Website */}
-                {lead.websiteUrl ? (
-                  <a
-                    href={normalizeHref(lead.websiteUrl)}
-                    target="_blank"
-                    rel="noreferrer"
-                    title={`Website: ${lead.websiteUrl}`}
-                    className="p-1.5 rounded-lg bg-sky-50 text-sky-600 hover:bg-sky-100 border border-sky-200/70 transition-colors"
-                  >
-                    <Globe className="w-3.5 h-3.5" />
-                  </a>
-                ) : (
+                  {/* Icon 2: Website */}
                   <button
                     type="button"
-                    onClick={() => setIsExtraInfoOpen(true)}
-                    title="Chưa có Website (Bấm để thêm)"
-                    className="p-1.5 rounded-lg bg-slate-50 text-slate-300 hover:text-slate-500 border border-slate-200/70 cursor-pointer transition-colors"
+                    onClick={() => {
+                      if (!lead.websiteUrl) {
+                        openQuickFieldEditor('websiteUrl', '');
+                        return;
+                      }
+                      if (iconClickTimerRef.current) clearTimeout(iconClickTimerRef.current);
+                      iconClickTimerRef.current = window.setTimeout(() => {
+                        window.open(normalizeHref(lead.websiteUrl), '_blank', 'noreferrer');
+                      }, 210);
+                    }}
+                    onDoubleClick={(e) => {
+                      e.preventDefault();
+                      if (iconClickTimerRef.current) clearTimeout(iconClickTimerRef.current);
+                      openQuickFieldEditor('websiteUrl', lead.websiteUrl);
+                    }}
+                    title={
+                      lead.websiteUrl
+                        ? `Website: ${lead.websiteUrl} (Click mở • Double-click sửa)`
+                        : 'Click để thêm Website'
+                    }
+                    className={`p-1.5 rounded-lg border cursor-pointer transition-colors ${
+                      lead.websiteUrl
+                        ? 'bg-sky-50 text-sky-600 hover:bg-sky-100 border-sky-200/70'
+                        : 'bg-slate-50 text-slate-300 hover:text-slate-500 border-slate-200/70'
+                    }`}
                   >
                     <Globe className="w-3.5 h-3.5" />
                   </button>
-                )}
 
-                {/* Icon Email */}
-                {lead.ownerEmail ? (
+                  {/* Icon 3: Email */}
                   <button
                     type="button"
-                    onClick={() => handleCopyText('email', lead.ownerEmail!, 'Email')}
-                    title={`Email: ${lead.ownerEmail} (Click để copy)`}
-                    className="p-1.5 rounded-lg bg-emerald-50 text-emerald-600 hover:bg-emerald-100 border border-emerald-200/70 cursor-pointer transition-colors"
+                    onClick={() => {
+                      if (!lead.ownerEmail) {
+                        openQuickFieldEditor('ownerEmail', '');
+                        return;
+                      }
+                      if (iconClickTimerRef.current) clearTimeout(iconClickTimerRef.current);
+                      iconClickTimerRef.current = window.setTimeout(() => {
+                        handleCopyText('email', lead.ownerEmail!, 'Email');
+                      }, 210);
+                    }}
+                    onDoubleClick={(e) => {
+                      e.preventDefault();
+                      if (iconClickTimerRef.current) clearTimeout(iconClickTimerRef.current);
+                      openQuickFieldEditor('ownerEmail', lead.ownerEmail);
+                    }}
+                    title={
+                      lead.ownerEmail
+                        ? `Email: ${lead.ownerEmail} (Click copy • Double-click sửa)`
+                        : 'Click để thêm Email'
+                    }
+                    className={`p-1.5 rounded-lg border cursor-pointer transition-colors ${
+                      lead.ownerEmail
+                        ? 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100 border-emerald-200/70'
+                        : 'bg-slate-50 text-slate-300 hover:text-slate-500 border-slate-200/70'
+                    }`}
                   >
                     {copiedTarget === 'email' ? (
                       <Check className="w-3.5 h-3.5" />
@@ -557,53 +658,99 @@ export const LeadPowerWorkspace: React.FC<LeadPowerWorkspaceProps> = ({
                       <Mail className="w-3.5 h-3.5" />
                     )}
                   </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setIsExtraInfoOpen(true)}
-                    title="Chưa có Email (Bấm để thêm)"
-                    className="p-1.5 rounded-lg bg-slate-50 text-slate-300 hover:text-slate-500 border border-slate-200/70 cursor-pointer transition-colors"
-                  >
-                    <Mail className="w-3.5 h-3.5" />
-                  </button>
-                )}
 
-                {/* Icon Fanpage nhà hàng */}
-                {lead.facebookUrl ? (
-                  <a
-                    href={normalizeHref(lead.facebookUrl)}
-                    target="_blank"
-                    rel="noreferrer"
-                    title={`Fanpage nhà hàng: ${lead.facebookUrl}`}
-                    className="p-1.5 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-100 border border-blue-200/70 transition-colors"
-                  >
-                    <Share2 className="w-3.5 h-3.5" />
-                  </a>
-                ) : (
+                  {/* Icon 4: Fanpage nhà hàng */}
                   <button
                     type="button"
-                    onClick={() => setIsExtraInfoOpen(true)}
-                    title="Chưa có Fanpage nhà hàng (Bấm để thêm)"
-                    className="p-1.5 rounded-lg bg-slate-50 text-slate-300 hover:text-slate-500 border border-slate-200/70 cursor-pointer transition-colors"
+                    onClick={() => {
+                      if (!lead.facebookUrl) {
+                        openQuickFieldEditor('facebookUrl', '');
+                        return;
+                      }
+                      if (iconClickTimerRef.current) clearTimeout(iconClickTimerRef.current);
+                      iconClickTimerRef.current = window.setTimeout(() => {
+                        window.open(normalizeHref(lead.facebookUrl), '_blank', 'noreferrer');
+                      }, 210);
+                    }}
+                    onDoubleClick={(e) => {
+                      e.preventDefault();
+                      if (iconClickTimerRef.current) clearTimeout(iconClickTimerRef.current);
+                      openQuickFieldEditor('facebookUrl', lead.facebookUrl);
+                    }}
+                    title={
+                      lead.facebookUrl
+                        ? `Fanpage: ${lead.facebookUrl} (Click mở • Double-click sửa)`
+                        : 'Click để thêm Fanpage nhà hàng'
+                    }
+                    className={`p-1.5 rounded-lg border cursor-pointer transition-colors ${
+                      lead.facebookUrl
+                        ? 'bg-blue-50 text-blue-600 hover:bg-blue-100 border-blue-200/70'
+                        : 'bg-slate-50 text-slate-300 hover:text-slate-500 border-slate-200/70'
+                    }`}
                   >
                     <Share2 className="w-3.5 h-3.5" />
                   </button>
-                )}
+                </div>
+
+                {/* Dropdown chứa toàn bộ các trường phụ */}
+                <button
+                  type="button"
+                  onClick={() => setIsExtraInfoOpen((prev) => !prev)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-[11px] font-semibold text-slate-600 cursor-pointer transition-colors"
+                >
+                  <span>Thông tin phụ</span>
+                  {isExtraInfoOpen ? (
+                    <ChevronUp className="w-3.5 h-3.5" />
+                  ) : (
+                    <ChevronDown className="w-3.5 h-3.5" />
+                  )}
+                </button>
               </div>
 
-              {/* Dropdown chứa toàn bộ các trường phụ */}
-              <button
-                type="button"
-                onClick={() => setIsExtraInfoOpen((prev) => !prev)}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-[11px] font-semibold text-slate-600 cursor-pointer transition-colors"
-              >
-                <span>Thông tin phụ</span>
-                {isExtraInfoOpen ? (
-                  <ChevronUp className="w-3.5 h-3.5" />
-                ) : (
-                  <ChevronDown className="w-3.5 h-3.5" />
-                )}
-              </button>
+              {/* Ô nhập/sửa link nhanh hiện ngay dưới 4 icon khi Click (trống) hoặc Double-click */}
+              {editingQuickField && (
+                <div className="flex items-center gap-1.5 p-1.5 rounded-lg bg-slate-50 border border-blue-200">
+                  <input
+                    ref={quickLinkInputRef}
+                    type={editingQuickField === 'ownerEmail' ? 'email' : 'text'}
+                    value={editingQuickValue}
+                    onChange={(e) => setEditingQuickValue(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        saveQuickFieldEditor();
+                      } else if (e.key === 'Escape') {
+                        setEditingQuickField(null);
+                      }
+                    }}
+                    placeholder={
+                      editingQuickField === 'websiteUrl'
+                        ? 'Nhập link Website (VD: https://...)'
+                        : editingQuickField === 'ownerEmail'
+                          ? 'Nhập Email...'
+                          : editingQuickField === 'ownerFacebookUrl'
+                            ? 'Nhập link Facebook Owner...'
+                            : 'Nhập link Fanpage nhà hàng...'
+                    }
+                    className="flex-1 min-w-0 px-2 py-1 text-xs bg-white border border-slate-200 rounded-md focus:outline-none focus:border-blue-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={saveQuickFieldEditor}
+                    className="px-2.5 py-1 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold cursor-pointer shrink-0"
+                  >
+                    Lưu
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditingQuickField(null)}
+                    className="p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 cursor-pointer shrink-0"
+                    title="Đóng"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
             </div>
 
             {/* Khối Dropdown Thông tin phụ (xổ ra mới xem & sửa) */}
