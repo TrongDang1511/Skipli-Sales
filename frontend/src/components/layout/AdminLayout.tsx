@@ -20,7 +20,7 @@ export const AdminLayout: React.FC = () => {
           setUsersCount(res.data.users.length);
         }
       })
-      .catch(() => {});
+      .catch(() => { });
     return () => {
       isMounted = false;
     };
@@ -32,7 +32,7 @@ export const AdminLayout: React.FC = () => {
       items: [
         {
           id: 'leads',
-          label: 'Leads Nhà Hàng',
+          label: 'Customer List',
           path: '/leads',
           icon: Building2,
           isActive: location.pathname.startsWith('/leads'),

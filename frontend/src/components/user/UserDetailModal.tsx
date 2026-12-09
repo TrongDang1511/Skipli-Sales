@@ -94,11 +94,10 @@ export const UserDetailModal: React.FC<UserDetailModalProps> = ({
         <div className="p-6 bg-[#FAF8F5] border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <div
-              className={`w-14 h-14 rounded-2xl font-black text-lg flex items-center justify-center border shadow-xs shrink-0 ${
-                user.role === 'ADMIN'
+              className={`w-14 h-14 rounded-2xl font-black text-lg flex items-center justify-center border shadow-xs shrink-0 ${user.role === 'ADMIN'
                   ? 'bg-[#071E3D] text-white border-slate-700'
                   : 'bg-sky-50 border-sky-200 text-sky-700'
-              }`}
+                }`}
             >
               {getInitials(user.fullName, user.role === 'ADMIN' ? 'AD' : 'SR')}
             </div>
@@ -108,11 +107,10 @@ export const UserDetailModal: React.FC<UserDetailModalProps> = ({
                   {user.fullName}
                 </h3>
                 <span
-                  className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${
-                    user.role === 'ADMIN'
+                  className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${user.role === 'ADMIN'
                       ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
                       : 'bg-sky-50 text-sky-700 border-sky-200'
-                  }`}
+                    }`}
                 >
                   {user.role === 'ADMIN' ? 'Quản Trị Viên' : 'Chuyên Viên Sales'}
                 </span>
@@ -127,11 +125,10 @@ export const UserDetailModal: React.FC<UserDetailModalProps> = ({
               <button
                 type="button"
                 onClick={() => setMode('view')}
-                className={`px-3 py-1.5 rounded-lg font-bold flex items-center gap-1.5 transition-colors ${
-                  mode === 'view'
+                className={`px-3 py-1.5 rounded-lg font-bold flex items-center gap-1.5 transition-colors ${mode === 'view'
                     ? 'bg-[#071E3D] text-white shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
-                }`}
+                  }`}
               >
                 <Eye className="w-3.5 h-3.5" />
                 <span>Xem Hồ Sơ</span>
@@ -139,11 +136,10 @@ export const UserDetailModal: React.FC<UserDetailModalProps> = ({
               <button
                 type="button"
                 onClick={() => setMode('edit')}
-                className={`px-3 py-1.5 rounded-lg font-bold flex items-center gap-1.5 transition-colors ${
-                  mode === 'edit'
+                className={`px-3 py-1.5 rounded-lg font-bold flex items-center gap-1.5 transition-colors ${mode === 'edit'
                     ? 'bg-[#071E3D] text-white shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
-                }`}
+                  }`}
               >
                 <Edit3 className="w-3.5 h-3.5" />
                 <span>Chỉnh Sửa</span>
@@ -185,11 +181,10 @@ export const UserDetailModal: React.FC<UserDetailModalProps> = ({
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
                       required
-                      className={`w-full pl-10 pr-4 py-2 rounded-xl text-xs font-medium border transition-all ${
-                        mode === 'view'
+                      className={`w-full pl-10 pr-4 py-2 rounded-xl text-xs font-medium border transition-all ${mode === 'view'
                           ? 'bg-slate-50 border-slate-200 text-slate-800 cursor-not-allowed'
                           : 'bg-white border-slate-300 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20'
-                      }`}
+                        }`}
                     />
                   </div>
                 </div>
@@ -257,11 +252,10 @@ export const UserDetailModal: React.FC<UserDetailModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setIsActive(!isActive)}
-                    className={`w-full py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 border transition-all ${
-                      isActive
+                    className={`w-full py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 border transition-all ${isActive
                         ? 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
                         : 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
-                    }`}
+                      }`}
                   >
                     {isActive ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
                     <span>{isActive ? 'Chuyển Sang Tạm Khóa' : 'Kích Hoạt Tài Khoản'}</span>
@@ -295,7 +289,7 @@ export const UserDetailModal: React.FC<UserDetailModalProps> = ({
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
                   Quyền Tiếp Cận:
                 </span>
-                <span className="font-bold text-slate-800">Leads Nhà Hàng</span>
+                <span className="font-bold text-slate-800">Customer List</span>
               </div>
             </div>
           </div>
