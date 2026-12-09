@@ -20,6 +20,9 @@ import {
   CheckCircle2,
   Share2,
   Save,
+  Info,
+  ChevronDown,
+  Check,
 } from 'lucide-react';
 import { leadApi, extractApiErrorMessage } from '../../services/lead.api';
 import {
@@ -78,6 +81,19 @@ export const LeadCreateSidePanel: React.FC<LeadCreateSidePanelProps> = ({
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [keepOpenAfterSave, setKeepOpenAfterSave] = useState(false);
+  const [isAddMoreHintOpen, setIsAddMoreHintOpen] = useState(false);
+  const [isStatusMenuOpen, setIsStatusMenuOpen] = useState(false);
+  const statusMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (statusMenuRef.current && !statusMenuRef.current.contains(e.target as Node)) {
+        setIsStatusMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
 
   // Kiểm tra trùng Hotline real-time (<20ms)
   const [isCheckingPhone, setIsCheckingPhone] = useState(false);
@@ -256,18 +272,35 @@ export const LeadCreateSidePanel: React.FC<LeadCreateSidePanelProps> = ({
         <h3 className="text-sm font-black text-slate-900">Thêm Lead Mới</h3>
 
         <div className="flex items-center gap-2">
-          <label
-            className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 cursor-pointer select-none"
-            title="Giữ mở panel sau khi lưu để nhập liên tiếp nhiều Lead"
-          >
-            <input
-              type="checkbox"
-              checked={keepOpenAfterSave}
-              onChange={(e) => setKeepOpenAfterSave(e.target.checked)}
-              className="w-3.5 h-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
-            />
-            <span>Giữ panel</span>
-          </label>
+          <div className="relative flex items-center gap-1">
+            <label
+              className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 cursor-pointer select-none"
+              title="Chọn ô này để nhập liên tiếp nhiều danh sách khách hàng mà không đóng cửa sổ"
+            >
+              <input
+                type="checkbox"
+                checked={keepOpenAfterSave}
+                onChange={(e) => setKeepOpenAfterSave(e.target.checked)}
+                className="w-3.5 h-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+              />
+              <span>Add More List</span>
+            </label>
+            <button
+              type="button"
+              onClick={() => setIsAddMoreHintOpen((prev) => !prev)}
+              onMouseEnter={() => setIsAddMoreHintOpen(true)}
+              onMouseLeave={() => setIsAddMoreHintOpen(false)}
+              className="text-slate-400 hover:text-blue-600 cursor-pointer"
+              aria-label="Giải thích Add More List"
+            >
+              <Info className="w-3.5 h-3.5" />
+            </button>
+            {isAddMoreHintOpen && (
+              <div className="absolute right-0 top-6 z-50 w-56 p-2 rounded-lg bg-slate-900 text-white text-[11px] leading-snug shadow-lg">
+                Chọn ô này để nhập liên tiếp nhiều danh sách khách hàng mà không đóng cửa sổ.
+              </div>
+            )}
+          </div>
 
           <button
             type="submit"
@@ -534,26 +567,51 @@ export const LeadCreateSidePanel: React.FC<LeadCreateSidePanelProps> = ({
             </div>
           </div>
 
-          <div>
+          <div ref={statusMenuRef} className="relative">
             <label className="block text-[11px] font-bold text-slate-700 mb-1">Trạng thái</label>
-            <div className="relative">
-              <span
-                className={`w-2.5 h-2.5 rounded-full absolute left-2.5 top-1/2 -translate-y-1/2 ${
-                  activeStatusCfg?.dotColor || 'bg-slate-400'
-                }`}
-              />
-              <select
-                value={status}
-                onChange={(e) => setStatus(e.target.value as LeadStatus)}
-                className="w-full pl-7 pr-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-800 focus:outline-none focus:border-blue-500 cursor-pointer"
-              >
-                {STATUS_OPTIONS.map((st) => (
-                  <option key={st} value={st}>
-                    {LEAD_STATUS_CONFIG[st].label}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <button
+              type="button"
+              onClick={() => setIsStatusMenuOpen((prev) => !prev)}
+              className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-800 hover:border-slate-300 focus:outline-none focus:border-blue-500 cursor-pointer"
+            >
+              <span className="flex items-center gap-2 min-w-0">
+                <span
+                  className={`w-2.5 h-2.5 rounded-full shrink-0 ${
+                    activeStatusCfg?.dotColor || 'bg-slate-400'
+                  }`}
+                />
+                <span className="truncate">{activeStatusCfg?.label}</span>
+              </span>
+              <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+            </button>
+
+            {isStatusMenuOpen && (
+              <div className="absolute left-0 right-0 mt-1 z-50 bg-white border border-slate-200 rounded-xl shadow-lg py-1">
+                {STATUS_OPTIONS.map((st) => {
+                  const cfg = LEAD_STATUS_CONFIG[st];
+                  const isCurrent = status === st;
+                  return (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => {
+                        setStatus(st);
+                        setIsStatusMenuOpen(false);
+                      }}
+                      className={`w-full px-3 py-1.5 text-left text-xs flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                        isCurrent ? 'bg-slate-100 font-bold text-slate-900' : 'text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2 min-w-0">
+                        <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${cfg.dotColor}`} />
+                        <span className="truncate">{cfg.label}</span>
+                      </span>
+                      {isCurrent && <Check className="w-3.5 h-3.5 text-blue-600 shrink-0" />}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
 
