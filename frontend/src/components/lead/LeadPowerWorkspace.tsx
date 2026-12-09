@@ -31,6 +31,7 @@ import {
   ChevronDown,
   Facebook,
   Pin,
+  Plus,
 } from 'lucide-react';
 import { LandlinePhoneIcon } from './PhoneActionCell';
 import { EditableExcelCell } from './EditableExcelCell';
@@ -44,6 +45,7 @@ import {
   LeadStatus,
   CallResultType,
   UpdateLeadInput,
+  AdditionalOwner,
   CALL_RESULT_CONFIG,
   LEAD_STATUS_CONFIG,
   US_STATES,
@@ -115,7 +117,12 @@ export const LeadPowerWorkspace: React.FC<LeadPowerWorkspaceProps> = ({
   const [editingQuickValue, setEditingQuickValue] = useState('');
   const { isLeadPinned, togglePinLead } = usePinnedLeads();
   const isPinned = isLeadPinned(lead.id);
+  const extraOwners = lead.additionalOwners || [];
   const today = getLocalDateString();
+
+  const handleExtraOwnersSave = (nextOwners: AdditionalOwner[]) => {
+    return handleFieldUpdate({ additionalOwners: nextOwners });
+  };
 
   useEffect(() => {
     setEditingQuickField(null);
@@ -699,6 +706,11 @@ export const LeadPowerWorkspace: React.FC<LeadPowerWorkspaceProps> = ({
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-[11px] font-semibold text-slate-600 cursor-pointer transition-colors"
                 >
                   <span>Thông tin phụ</span>
+                  {extraOwners.length > 0 && (
+                    <span className="px-1.5 py-0 rounded-full bg-indigo-100 text-indigo-700 text-[10px] font-bold">
+                      +{extraOwners.length} Owner
+                    </span>
+                  )}
                   {isExtraInfoOpen ? (
                     <ChevronUp className="w-3.5 h-3.5" />
                   ) : (
@@ -890,6 +902,152 @@ export const LeadPowerWorkspace: React.FC<LeadPowerWorkspaceProps> = ({
                     <Calendar className="w-3 h-3" />
                     {lead.createdAt ? lead.createdAt.slice(0, 10) : '--'}
                   </span>
+                </div>
+
+                {/* Danh sách Owner 2, 3, 4, 5... */}
+                <div className="pt-1.5 border-t border-slate-200/70 space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wide">
+                      Other Owners ({extraOwners.length})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleExtraOwnersSave([
+                          ...extraOwners,
+                          {
+                            name: `Owner ${extraOwners.length + 2}`,
+                            phone: '',
+                            email: '',
+                            facebookUrl: '',
+                          },
+                        ])
+                      }
+                      className="inline-flex items-center gap-0.5 text-[10px] font-bold text-blue-600 hover:underline cursor-pointer"
+                    >
+                      <Plus className="w-3 h-3" />
+                      <span>Add Owner</span>
+                    </button>
+                  </div>
+
+                  {extraOwners.length === 0 ? (
+                    <div className="text-[11px] text-slate-400 italic">
+                      Chưa có thêm Owner nào
+                    </div>
+                  ) : (
+                    extraOwners.map((owner, idx) => (
+                      <div
+                        key={idx}
+                        className="p-2 rounded-lg bg-white border border-slate-200/80 space-y-1 text-[11px]"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5 min-w-0 flex-1 font-semibold text-slate-800">
+                            <span className="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-bold text-slate-600 shrink-0">
+                              Owner {idx + 2}
+                            </span>
+                            <EditableExcelCell
+                              value={owner.name || ''}
+                              placeholder="Owner name..."
+                              onSave={(val) => {
+                                const next = extraOwners.map((o, i) =>
+                                  i === idx ? { ...o, name: val.trim() } : o
+                                );
+                                return handleExtraOwnersSave(next);
+                              }}
+                            />
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const next = extraOwners.filter((_, i) => i !== idx);
+                              handleExtraOwnersSave(next);
+                            }}
+                            title={`Xóa Owner ${idx + 2}`}
+                            className="text-slate-300 hover:text-rose-600 cursor-pointer shrink-0"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2">
+                          <div className="flex items-center gap-1 min-w-0 font-mono text-slate-700">
+                            <Smartphone className="w-3 h-3 text-slate-400 shrink-0" />
+                            <div className="min-w-0 flex-1">
+                              <EditableExcelCell
+                                value={owner.phone || ''}
+                                type="phone"
+                                placeholder="Phone..."
+                                onSave={(val) => {
+                                  const trimmed = val.trim();
+                                  const digits = trimmed.replace(/\D/g, '');
+                                  const clean =
+                                    digits.length === 11 && digits.startsWith('1')
+                                      ? digits.slice(1)
+                                      : digits;
+                                  if (trimmed && clean.length < 10) {
+                                    toast.warning('Owner Phone phải đủ 10 chữ số Mỹ!');
+                                    return;
+                                  }
+                                  const formatted = trimmed ? formatUsPhoneNumber(clean) : '';
+                                  const next = extraOwners.map((o, i) =>
+                                    i === idx ? { ...o, phone: formatted } : o
+                                  );
+                                  return handleExtraOwnersSave(next);
+                                }}
+                              />
+                            </div>
+                            {owner.phone && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleCopyText('owner', owner.phone!, `Owner ${idx + 2} Phone`)
+                                }
+                                className="text-slate-300 hover:text-sky-600 cursor-pointer shrink-0"
+                                title="Copy Phone"
+                              >
+                                <Copy className="w-3 h-3" />
+                              </button>
+                            )}
+                          </div>
+
+                          <div className="flex items-center gap-1 min-w-0 text-slate-700">
+                            <Mail className="w-3 h-3 text-slate-400 shrink-0" />
+                            <div className="min-w-0 flex-1">
+                              <EditableExcelCell
+                                value={owner.email || ''}
+                                type="email"
+                                placeholder="Email..."
+                                onSave={(val) => {
+                                  const next = extraOwners.map((o, i) =>
+                                    i === idx ? { ...o, email: val.trim() } : o
+                                  );
+                                  return handleExtraOwnersSave(next);
+                                }}
+                              />
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1 min-w-0 text-slate-600">
+                          <Facebook className="w-3 h-3 text-indigo-500 shrink-0" />
+                          <div className="min-w-0 flex-1">
+                            <EditableExcelCell
+                              value={owner.facebookUrl || ''}
+                              type="url"
+                              placeholder="Owner FB URL..."
+                              onSave={(val) => {
+                                const next = extraOwners.map((o, i) =>
+                                  i === idx ? { ...o, facebookUrl: val.trim() } : o
+                                );
+                                return handleExtraOwnersSave(next);
+                              }}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    ))
+                  )}
                 </div>
               </div>
             )}

@@ -23,12 +23,14 @@ import {
   Info,
   ChevronDown,
   Check,
+  Plus,
 } from 'lucide-react';
 import { leadApi, extractApiErrorMessage } from '../../services/lead.api';
 import {
   Lead,
   LeadStatus,
   CreateLeadInput,
+  AdditionalOwner,
   LEAD_STATUS_CONFIG,
   US_STATES,
 } from '../../types/lead.types';
@@ -67,6 +69,7 @@ export const LeadCreateSidePanel: React.FC<LeadCreateSidePanelProps> = ({
 
   const [ownerName, setOwnerName] = useState('');
   const [ownerPhone, setOwnerPhone] = useState('');
+  const [additionalOwners, setAdditionalOwners] = useState<AdditionalOwner[]>([]);
   const [websiteUrl, setWebsiteUrl] = useState('');
   const [ownerEmail, setOwnerEmail] = useState('');
 
@@ -116,6 +119,7 @@ export const LeadCreateSidePanel: React.FC<LeadCreateSidePanelProps> = ({
     setReviewCount('0');
     setOwnerName('');
     setOwnerPhone('');
+    setAdditionalOwners([]);
     setWebsiteUrl('');
     setOwnerEmail('');
     setFacebookUrl('');
@@ -199,6 +203,27 @@ export const LeadCreateSidePanel: React.FC<LeadCreateSidePanelProps> = ({
     return () => clearTimeout(timer);
   }, [ownerPhone]);
 
+  const handleAddExtraOwner = () => {
+    setAdditionalOwners((prev) => [
+      ...prev,
+      { name: '', phone: '', email: '', facebookUrl: '' },
+    ]);
+  };
+
+  const handleUpdateExtraOwner = (
+    index: number,
+    field: keyof AdditionalOwner,
+    value: string
+  ) => {
+    setAdditionalOwners((prev) =>
+      prev.map((owner, idx) => (idx === index ? { ...owner, [field]: value } : owner))
+    );
+  };
+
+  const handleRemoveExtraOwner = (index: number) => {
+    setAdditionalOwners((prev) => prev.filter((_, idx) => idx !== index));
+  };
+
   const handleSubmit = async (e?: React.FormEvent) => {
     e?.preventDefault();
     if (!restaurantName.trim() || restaurantName.trim().length < 2) {
@@ -219,6 +244,24 @@ export const LeadCreateSidePanel: React.FC<LeadCreateSidePanelProps> = ({
       return;
     }
 
+    // Kiểm tra nhanh SĐT hợp lệ & không trùng cho Owner 2, 3, 4...
+    for (let i = 0; i < additionalOwners.length; i++) {
+      const rawExtraPhone = (additionalOwners[i].phone || '').trim();
+      if (rawExtraPhone !== '' && rawExtraPhone.replace(/\D/g, '').length < 10) {
+        toast.warning(`Số điện thoại của Owner ${i + 2} phải đủ 10 chữ số Mỹ!`);
+        return;
+      }
+    }
+
+    const cleanedExtraOwners: AdditionalOwner[] = additionalOwners
+      .map((o) => ({
+        name: o.name?.trim() || '',
+        phone: o.phone?.trim() ? formatUsPhoneNumber(o.phone) : '',
+        email: o.email?.trim() || '',
+        facebookUrl: o.facebookUrl?.trim() || '',
+      }))
+      .filter((o) => o.name || o.phone || o.email || o.facebookUrl);
+
     setIsSubmitting(true);
     try {
       const payload: CreateLeadInput = {
@@ -229,6 +272,7 @@ export const LeadCreateSidePanel: React.FC<LeadCreateSidePanelProps> = ({
         ownerName: ownerName.trim() || undefined,
         ownerPhone: ownerPhone.trim() ? formatUsPhoneNumber(ownerPhone) : undefined,
         ownerEmail: ownerEmail.trim() || undefined,
+        additionalOwners: cleanedExtraOwners.length > 0 ? cleanedExtraOwners : undefined,
         websiteUrl: websiteUrl.trim() || undefined,
         address: address.trim() || undefined,
         posSystem: posSystem.trim() || 'Checking...',
@@ -429,48 +473,115 @@ export const LeadCreateSidePanel: React.FC<LeadCreateSidePanelProps> = ({
           </div>
         </div>
 
-        {/* Hàng 3: Tên chủ quán (Owner) + SĐT chủ quán (Owner Phone) */}
-        <div className="grid grid-cols-2 gap-2.5">
-          <div>
-            <label className="block text-[11px] font-bold text-slate-700 mb-1">
-              Owner Name
-            </label>
-            <div className="relative">
-              <User className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+        {/* Hàng 3: Owner 1 + nút + Thêm Owner */}
+        <div className="space-y-2">
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                Owner Name
+              </label>
+              <div className="relative">
+                <User className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={ownerName}
+                  onChange={(e) => setOwnerName(e.target.value)}
+                  placeholder="VD: Nguyen Van A"
+                  className="w-full pl-8 pr-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-blue-500"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-slate-700 mb-1 flex items-center justify-between">
+                <span>Owner Phone</span>
+                <div className="flex items-center gap-1.5">
+                  {ownerPhoneCheckStatus === 'duplicate' && (
+                    <span className="text-[10px] text-rose-600 font-semibold">Trùng</span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleAddExtraOwner}
+                    className="inline-flex items-center gap-0.5 text-[10px] font-bold text-blue-600 hover:underline cursor-pointer"
+                    title="Thêm thông tin cho Owner 2, 3, 4..."
+                  >
+                    <Plus className="w-3 h-3" />
+                    <span>Thêm Owner</span>
+                  </button>
+                </div>
+              </label>
               <input
                 type="text"
-                value={ownerName}
-                onChange={(e) => setOwnerName(e.target.value)}
-                placeholder="VD: Nguyen Van A"
-                className="w-full pl-8 pr-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-blue-500"
+                value={ownerPhone}
+                onChange={(e) => setOwnerPhone(formatUsPhoneNumber(e.target.value))}
+                placeholder="(xxx) xxx-xxxx"
+                className={`w-full px-2.5 py-1.5 bg-white border rounded-lg text-xs font-mono focus:outline-none ${
+                  ownerPhoneCheckStatus === 'duplicate'
+                    ? 'border-rose-400'
+                    : 'border-slate-200 focus:border-blue-500'
+                }`}
               />
+              {ownerPhoneCheckStatus === 'duplicate' && duplicateOwnerWarningMsg && (
+                <p className="text-[10px] text-rose-600 mt-0.5 leading-tight">
+                  {duplicateOwnerWarningMsg}
+                </p>
+              )}
             </div>
           </div>
 
-          <div>
-            <label className="block text-[11px] font-bold text-slate-700 mb-1 flex items-center justify-between">
-              <span>Owner Phone</span>
-              {ownerPhoneCheckStatus === 'duplicate' && (
-                <span className="text-[10px] text-rose-600 font-semibold">Trùng</span>
-              )}
-            </label>
-            <input
-              type="text"
-              value={ownerPhone}
-              onChange={(e) => setOwnerPhone(formatUsPhoneNumber(e.target.value))}
-              placeholder="(xxx) xxx-xxxx"
-              className={`w-full px-2.5 py-1.5 bg-white border rounded-lg text-xs font-mono focus:outline-none ${
-                ownerPhoneCheckStatus === 'duplicate'
-                  ? 'border-rose-400'
-                  : 'border-slate-200 focus:border-blue-500'
-              }`}
-            />
-            {ownerPhoneCheckStatus === 'duplicate' && duplicateOwnerWarningMsg && (
-              <p className="text-[10px] text-rose-600 mt-0.5 leading-tight">
-                {duplicateOwnerWarningMsg}
-              </p>
-            )}
-          </div>
+          {/* Danh sách nhập liệu động cho Owner 2, 3, 4, 5... */}
+          {additionalOwners.map((owner, idx) => (
+            <div
+              key={idx}
+              className="p-2.5 rounded-xl bg-slate-50/80 border border-slate-200/80 space-y-2"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold text-slate-700">Owner {idx + 2}</span>
+                <button
+                  type="button"
+                  onClick={() => handleRemoveExtraOwner(idx)}
+                  className="text-[11px] font-semibold text-slate-400 hover:text-rose-600 inline-flex items-center gap-0.5 cursor-pointer"
+                  title={`Xóa Owner ${idx + 2}`}
+                >
+                  <X className="w-3.5 h-3.5" />
+                  <span>Xóa</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  value={owner.name || ''}
+                  onChange={(e) => handleUpdateExtraOwner(idx, 'name', e.target.value)}
+                  placeholder={`Owner ${idx + 2} Name`}
+                  className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-blue-500"
+                />
+                <input
+                  type="text"
+                  value={owner.phone || ''}
+                  onChange={(e) =>
+                    handleUpdateExtraOwner(idx, 'phone', formatUsPhoneNumber(e.target.value))
+                  }
+                  placeholder="Owner Phone (xxx) xxx-xxxx"
+                  className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-mono focus:outline-none focus:border-blue-500"
+                />
+                <input
+                  type="email"
+                  value={owner.email || ''}
+                  onChange={(e) => handleUpdateExtraOwner(idx, 'email', e.target.value)}
+                  placeholder="Email"
+                  className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-blue-500"
+                />
+                <input
+                  type="url"
+                  value={owner.facebookUrl || ''}
+                  onChange={(e) => handleUpdateExtraOwner(idx, 'facebookUrl', e.target.value)}
+                  placeholder="Owner Facebook URL"
+                  className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-blue-500"
+                />
+              </div>
+            </div>
+          ))}
         </div>
 
         {/* Hàng 4: Website + Email */}

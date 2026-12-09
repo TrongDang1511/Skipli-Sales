@@ -57,6 +57,14 @@ export const SCHEDULE_FILTER_OPTIONS: Array<{ value: LeadScheduleFilter; label: 
 ];
 
 // 3. THỰC THỂ LEAD ĐẦY ĐỦ PHÍA FRONTEND (ĐỒNG BỘ 100% VỚI FIRESTORE MODEL)
+export interface AdditionalOwner {
+  name?: string;
+  phone?: string;
+  cleanPhone?: string;
+  email?: string;
+  facebookUrl?: string;
+}
+
 export interface Lead {
   id: string;                       // Document UID của Firestore
   leadCustomId: string;             // Mã theo nguồn nhập (VD: IN-1001, AI-1001)
@@ -71,6 +79,8 @@ export interface Lead {
   cleanOwnerPhone: string;          // 10 chữ số phẳng của SĐT chủ quán
   ownerEmail: string;               // Email liên hệ của quán/chủ quán
   ownerFacebookUrl?: string;        // Facebook cá nhân của chủ quán
+  additionalOwners?: AdditionalOwner[];    // Danh sách Owner 2, 3, 4, 5...
+  additionalOwnerPhones?: string[];       // Mảng SĐT phẳng của các Owner bổ sung
   websiteUrl?: string;              // Website chính thức của nhà hàng
   googleMapsUrl: string;            // Link Google Maps
   facebookUrl: string;              // Link Fanpage Facebook
@@ -104,6 +114,7 @@ export interface CreateLeadInput {
   ownerPhone?: string;              // ⚪ Tùy chọn
   ownerEmail?: string;              // ⚪ Tùy chọn
   ownerFacebookUrl?: string;        // ⚪ Facebook cá nhân của chủ quán
+  additionalOwners?: AdditionalOwner[];    // ⚪ Danh sách Owner 2, 3, 4, 5...
   websiteUrl?: string;              // ⚪ Website nhà hàng
   googleMapsUrl?: string;           // ⚪ Tùy chọn
   facebookUrl?: string;             // ⚪ Tùy chọn
