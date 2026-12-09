@@ -88,7 +88,7 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({
                   AI-Powered CRM
                 </span>
                 <p className="text-sm font-semibold leading-snug text-white/95">
-                  Quản lý Leads nhà hàng, lịch hẹn gọi lại và hiệu suất chốt deal tập trung.
+                  Quản lý Customer List, lịch hẹn gọi lại và hiệu suất chốt deal tập trung.
                 </p>
               </div>
             </div>

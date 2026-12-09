@@ -45,6 +45,7 @@ import { PhoneActionCell } from './PhoneActionCell';
 import { formatUsPhoneNumber } from '../../utils/phone';
 import { useResizableColumns } from '../../hooks/useResizableColumns';
 import { usePinnedColumns } from '../../hooks/usePinnedColumns';
+import { usePinnedLeads } from '../../hooks/usePinnedLeads';
 import { WonDealModal } from './WonDealModal';
 import { LostReasonModal } from './LostReasonModal';
 import { getLocalDateString } from '@/lib/utils';
@@ -192,6 +193,7 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
     createdFrom?: string;
     createdTo?: string;
   }>({});
+  const { isLeadPinned, togglePinLead } = usePinnedLeads();
 
   // Popup Won / Lost
   const [wonModalLead, setWonModalLead] = useState<Lead | null>(null);
@@ -405,219 +407,43 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
   const activeStatusLabel =
     LEAD_STATUS_FILTER_TABS.find((t) => t.key === activeStatus)?.label || activeStatus;
 
-  return (
-    <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden flex flex-col">
-      {/* 1. THANH LỌC 7 TRẠNG THÁI KIỂU GIẤY NOTE */}
-      <LeadSheetTabs
-        activeStatus={activeStatus}
-        counts={statusCounts}
-        onChangeStatus={(st) => {
-          setActiveStatus(st);
-        }}
-      />
+  const pinnedLeads = leads.filter((l) => isLeadPinned(l.id));
+  const unpinnedLeads = leads.filter((l) => !isLeadPinned(l.id));
 
-      {/* 2. TOOLBAR TÌM KIẾM, BỘ LỌC & HÀNH ĐỘNG (GỌN 1 HÀNG) */}
-      <div className="p-2.5 border-b border-slate-200 bg-white flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5 flex-1 min-w-0">
-          <div className="relative flex-1 min-w-[130px] max-w-[210px]">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Tìm tên quán, mã Lead, SĐT..."
-              className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/25 focus:border-sky-500"
-            />
-          </div>
+  const renderLeadRow = (lead: Lead, isLastPinnedRow: boolean = false) => {
+    const isSelected = selectedLeadId === lead.id;
+    const isPinnedRow = isLeadPinned(lead.id);
+    const statusCfg = LEAD_STATUS_CONFIG[lead.status];
+    const isDueHighlight =
+      lead.nextCallDate &&
+      lead.nextCallDate <= today &&
+      lead.status !== 'WON' &&
+      lead.status !== 'LOST';
 
-          <select
-            value={stateFilter}
-            onChange={(e) => setStateFilter(e.target.value)}
-            className="px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-sky-500"
-          >
-            <option value="">Tất cả Bang</option>
-            {US_STATES.map((st) => (
-              <option key={st.code} value={st.code}>
-                {st.code} - {st.name}
-              </option>
-            ))}
-          </select>
+    const stickyBg = isSelected
+      ? 'bg-sky-50'
+      : isPinnedRow
+        ? 'bg-amber-50'
+        : 'bg-white group-hover:bg-slate-50';
 
-          <select
-            value={scheduleFilter}
-            onChange={(e) => setScheduleFilter(e.target.value as LeadScheduleFilter)}
-            className="px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-sky-500"
-          >
-            {SCHEDULE_FILTER_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-
-          <CreatedDateRangePicker
-            createdFrom={createdDateRange.createdFrom}
-            createdTo={createdDateRange.createdTo}
-            onChange={setCreatedDateRange}
-          />
-        </div>
-
-        <div className="flex items-center gap-2 flex-wrap justify-end">
-          <button
-            type="button"
-            onClick={fetchLeads}
-            title="Làm mới bảng"
-            className="p-1.5 rounded-xl border border-slate-200 text-slate-500 hover:text-sky-600 hover:bg-slate-50 transition-colors cursor-pointer"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin text-sky-600' : ''}`} />
-          </button>
-
-          {onOpenImportModal && (
-            <button
-              type="button"
-              onClick={onOpenImportModal}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 cursor-pointer"
-            >
-              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Import Excel</span>
-            </button>
-          )}
-
-          {onOpenCreatePanel && (
-            <button
-              type="button"
-              onClick={onOpenCreatePanel}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs cursor-pointer transition-colors"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Thêm Lead</span>
-            </button>
-          )}
-
-        </div>
-      </div>
-
-      {/* 3. BẢNG EXCEL SHEET ĐẦY ĐỦ CỘT (GHIM LINH HOẠT + KÉO GIÃN ĐỘ RỘNG CỘT) */}
-      <div className="overflow-x-auto max-h-[calc(100vh-205px)] overflow-y-auto">
-        <table
-          className="table-fixed border-collapse text-left text-xs"
-          style={{ width: totalWidth, minWidth: totalWidth }}
-        >
-          <thead className="sticky top-0 z-20">
-            <tr className="bg-[#0F243E] text-white text-[11px] font-bold">
-              {SALES_TABLE_COLUMNS.map((col) => {
-                const colWidth = widths[col.key] || SALES_DEFAULT_COL_WIDTHS[col.key];
-                const colPinned = isPinned(col.key);
-                const stickyLeft = colPinned ? getStickyLeft(col.key) : undefined;
-                const isLastPin = colPinned && col.key === lastPinnedKey;
-
-                return (
-                  <th
-                    key={col.key}
-                    style={{
-                      width: colWidth,
-                      minWidth: colWidth,
-                      maxWidth: colWidth,
-                      ...(colPinned ? { left: stickyLeft } : {}),
-                    }}
-                    className={`group/th relative select-none px-2.5 py-2.5 whitespace-nowrap overflow-hidden text-ellipsis ${
-                      colPinned
-                        ? `sticky z-30 bg-[#0F243E] ${
-                            isLastPin
-                              ? 'border-r border-white/20 shadow-[3px_0_6px_-2px_rgba(15,23,42,0.35)]'
-                              : 'border-r border-white/10'
-                          }`
-                        : col.key === 'actions'
-                        ? ''
-                        : 'border-r border-white/10'
-                    } ${col.center ? 'text-center' : ''}`}
-                  >
-                    <div className="flex items-center justify-between gap-1 pr-1.5">
-                      <span className="truncate flex-1">{col.label}</span>
-                      {col.pinnable && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            togglePin(col.key);
-                          }}
-                          title={
-                            colPinned
-                              ? 'Bỏ khóa cứng cột này'
-                              : 'Khóa cứng cột này (không cuộn ngang)'
-                          }
-                          className={`shrink-0 p-0.5 rounded transition-opacity cursor-pointer ${
-                            colPinned
-                              ? 'text-sky-300 opacity-100 hover:bg-white/10'
-                              : 'text-slate-300 opacity-25 group-hover/th:opacity-90 hover:text-white hover:bg-white/10'
-                          }`}
-                        >
-                          <Pin className={`w-3 h-3 ${colPinned ? 'fill-sky-300/30' : ''}`} />
-                        </button>
-                      )}
-                    </div>
-                    {col.resizable !== false && (
-                      <div
-                        onMouseDown={(e) => startResize(col.key, e)}
-                        title="Kéo để đổi độ rộng cột"
-                        className="absolute right-0 top-0 bottom-0 w-1.5 cursor-col-resize hover:bg-sky-400/80 transition-colors"
-                      />
-                    )}
-                  </th>
-                );
-              })}
-            </tr>
-          </thead>
-
-          <tbody className="divide-y divide-slate-200">
-            {!hasLoadedOnce && isLoading ? (
-              <tr>
-                <td colSpan={23} className="py-12 text-center text-slate-400">
-                  <Loader2 className="w-5 h-5 animate-spin inline-block mr-2 text-sky-500" />
-                  Đang tải bảng dữ liệu...
-                </td>
-              </tr>
-            ) : leads.length === 0 ? (
-              <tr>
-                <td colSpan={23} className="py-14 text-center text-slate-500">
-                  <div className="font-semibold text-sm text-slate-700">
-                    {activeStatus === 'ALL'
-                      ? 'Chưa có nhà hàng nào phù hợp bộ lọc hiện tại.'
-                      : `Trạng thái "${activeStatusLabel}" hiện đang trống (0 nhà hàng).`}
-                  </div>
-                  <p className="text-xs text-slate-400 mt-1">
-                    Bạn có thể thêm Lead mới hoặc chuyển trạng thái từ tab khác sang đây.
-                  </p>
-                </td>
-              </tr>
-            ) : (
-              leads.map((lead) => {
-                const isSelected = selectedLeadId === lead.id;
-                const statusCfg = LEAD_STATUS_CONFIG[lead.status];
-                const isDueHighlight =
-                  lead.nextCallDate &&
-                  lead.nextCallDate <= today &&
-                  lead.status !== 'WON' &&
-                  lead.status !== 'LOST';
-
-                const stickyBg = isSelected
-                  ? 'bg-sky-50'
-                  : 'bg-white group-hover:bg-slate-50';
-
-                return (
-                  <tr
-                    key={lead.id}
-                    onClick={() => onSelectLead?.(lead)}
-                    className={`group transition-colors cursor-pointer ${
-                      isSelected ? 'bg-sky-50' : 'hover:bg-slate-50 bg-white'
-                    }`}
-                  >
-                    {/* 1. Business Name + Chấm màu trạng thái nhanh */}
+    return (
+      <tr
+        key={lead.id}
+        onClick={() => onSelectLead?.(lead)}
+        className={`group transition-colors cursor-pointer font-normal ${
+          isSelected
+            ? 'bg-sky-50'
+            : isPinnedRow
+              ? 'bg-amber-50 hover:bg-amber-100/70'
+              : 'hover:bg-slate-50 bg-white'
+        } ${isLastPinnedRow ? 'border-b-2 border-amber-300 shadow-[0_3px_6px_-2px_rgba(15,23,42,0.14)]' : ''}`}
+      >
+                    {/* 1. Business Name + Chấm màu trạng thái nhanh + Nút Pin Lead */}
                     <td
                       style={getCellPinProps('restaurantName', stickyBg).style}
                       className={`${getCellPinProps('restaurantName', stickyBg).pinClass} px-2.5 py-2 font-semibold text-slate-900 overflow-hidden`}
                     >
-                      <div className="flex items-center gap-2 min-w-0">
+                      <div className="flex items-center gap-1.5 min-w-0">
                         <span
                           className={`w-2.5 h-2.5 rounded-full shrink-0 ${
                             statusCfg?.dotColor || 'bg-slate-400'
@@ -633,6 +459,21 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
                             }}
                           />
                         </div>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            togglePinLead(lead.id);
+                          }}
+                          title={isPinnedRow ? 'Bỏ ghim nhà hàng' : 'Ghim nhà hàng lên đầu'}
+                          className={`p-0.5 rounded shrink-0 cursor-pointer transition-opacity ${
+                            isPinnedRow
+                              ? 'text-amber-500 opacity-100'
+                              : 'text-slate-300 opacity-0 group-hover:opacity-100 hover:text-amber-500'
+                          }`}
+                        >
+                          <Pin className={`w-3 h-3 ${isPinnedRow ? 'fill-amber-400' : ''}`} />
+                        </button>
                       </div>
                     </td>
 
@@ -1014,7 +855,198 @@ export const LeadDataTable: React.FC<LeadDataTableProps> = ({
                     </td>
                   </tr>
                 );
-              })
+              };
+
+  return (
+    <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden flex flex-col">
+      {/* 1. THANH LỌC 7 TRẠNG THÁI KIỂU GIẤY NOTE */}
+      <LeadSheetTabs
+        activeStatus={activeStatus}
+        counts={statusCounts}
+        onChangeStatus={(st) => {
+          setActiveStatus(st);
+        }}
+      />
+
+      {/* 2. TOOLBAR TÌM KIẾM, BỘ LỌC & HÀNH ĐỘNG (GỌN 1 HÀNG) */}
+      <div className="p-2.5 border-b border-slate-200 bg-white flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1.5 flex-1 min-w-0">
+          <div className="relative flex-1 min-w-[130px] max-w-[210px]">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Tìm tên quán, mã Lead, SĐT..."
+              className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/25 focus:border-sky-500"
+            />
+          </div>
+
+          <select
+            value={stateFilter}
+            onChange={(e) => setStateFilter(e.target.value)}
+            className="px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-sky-500"
+          >
+            <option value="">Tất cả Bang</option>
+            {US_STATES.map((st) => (
+              <option key={st.code} value={st.code}>
+                {st.code} - {st.name}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={scheduleFilter}
+            onChange={(e) => setScheduleFilter(e.target.value as LeadScheduleFilter)}
+            className="px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-sky-500"
+          >
+            {SCHEDULE_FILTER_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+
+          <CreatedDateRangePicker
+            createdFrom={createdDateRange.createdFrom}
+            createdTo={createdDateRange.createdTo}
+            onChange={setCreatedDateRange}
+          />
+        </div>
+
+        <div className="flex items-center gap-2 flex-wrap justify-end">
+          <button
+            type="button"
+            onClick={fetchLeads}
+            title="Làm mới bảng"
+            className="p-1.5 rounded-xl border border-slate-200 text-slate-500 hover:text-sky-600 hover:bg-slate-50 transition-colors cursor-pointer"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin text-sky-600' : ''}`} />
+          </button>
+
+          {onOpenImportModal && (
+            <button
+              type="button"
+              onClick={onOpenImportModal}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 cursor-pointer"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
+              <span>Import Excel</span>
+            </button>
+          )}
+
+          {onOpenCreatePanel && (
+            <button
+              type="button"
+              onClick={onOpenCreatePanel}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs cursor-pointer transition-colors"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Thêm Lead</span>
+            </button>
+          )}
+
+        </div>
+      </div>
+
+      {/* 3. BẢNG EXCEL SHEET ĐẦY ĐỦ CỘT (GHIM LINH HOẠT + KÉO GIÃN ĐỘ RỘNG CỘT) */}
+      <div className="overflow-x-auto max-h-[calc(100vh-205px)] overflow-y-auto">
+        <table
+          className="table-fixed border-collapse text-left text-xs"
+          style={{ width: totalWidth, minWidth: totalWidth }}
+        >
+          <thead className="sticky top-0 z-20">
+            <tr className="bg-[#0F243E] text-white text-[11px] font-bold">
+              {SALES_TABLE_COLUMNS.map((col) => {
+                const colWidth = widths[col.key] || SALES_DEFAULT_COL_WIDTHS[col.key];
+                const colPinned = isPinned(col.key);
+                const stickyLeft = colPinned ? getStickyLeft(col.key) : undefined;
+                const isLastPin = colPinned && col.key === lastPinnedKey;
+
+                return (
+                  <th
+                    key={col.key}
+                    style={{
+                      width: colWidth,
+                      minWidth: colWidth,
+                      maxWidth: colWidth,
+                      ...(colPinned ? { left: stickyLeft } : {}),
+                    }}
+                    className={`group/th relative select-none px-2.5 py-2.5 whitespace-nowrap overflow-hidden text-ellipsis ${
+                      colPinned
+                        ? `sticky z-30 bg-[#0F243E] ${
+                            isLastPin
+                              ? 'border-r border-white/20 shadow-[3px_0_6px_-2px_rgba(15,23,42,0.35)]'
+                              : 'border-r border-white/10'
+                          }`
+                        : col.key === 'actions'
+                        ? ''
+                        : 'border-r border-white/10'
+                    } ${col.center ? 'text-center' : ''}`}
+                  >
+                    <div className="flex items-center justify-between gap-1 pr-1.5">
+                      <span className="truncate flex-1">{col.label}</span>
+                      {col.pinnable && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            togglePin(col.key);
+                          }}
+                          title={
+                            colPinned
+                              ? 'Bỏ khóa cứng cột này'
+                              : 'Khóa cứng cột này (không cuộn ngang)'
+                          }
+                          className={`shrink-0 p-0.5 rounded transition-opacity cursor-pointer ${
+                            colPinned
+                              ? 'text-sky-300 opacity-100 hover:bg-white/10'
+                              : 'text-slate-300 opacity-25 group-hover/th:opacity-90 hover:text-white hover:bg-white/10'
+                          }`}
+                        >
+                          <Pin className={`w-3 h-3 ${colPinned ? 'fill-sky-300/30' : ''}`} />
+                        </button>
+                      )}
+                    </div>
+                    {col.resizable !== false && (
+                      <div
+                        onMouseDown={(e) => startResize(col.key, e)}
+                        title="Kéo để đổi độ rộng cột"
+                        className="absolute right-0 top-0 bottom-0 w-1.5 cursor-col-resize hover:bg-sky-400/80 transition-colors"
+                      />
+                    )}
+                  </th>
+                );
+              })}
+            </tr>
+            {pinnedLeads.map((lead, idx) =>
+              renderLeadRow(lead, idx === pinnedLeads.length - 1)
+            )}
+          </thead>
+
+          <tbody className="divide-y divide-slate-200">
+            {!hasLoadedOnce && isLoading ? (
+              <tr>
+                <td colSpan={23} className="py-12 text-center text-slate-400">
+                  <Loader2 className="w-5 h-5 animate-spin inline-block mr-2 text-sky-500" />
+                  Đang tải bảng dữ liệu...
+                </td>
+              </tr>
+            ) : leads.length === 0 ? (
+              <tr>
+                <td colSpan={23} className="py-14 text-center text-slate-500">
+                  <div className="font-semibold text-sm text-slate-700">
+                    {activeStatus === 'ALL'
+                      ? 'Chưa có nhà hàng nào phù hợp bộ lọc hiện tại.'
+                      : `Trạng thái "${activeStatusLabel}" hiện đang trống (0 nhà hàng).`}
+                  </div>
+                  <p className="text-xs text-slate-400 mt-1">
+                    Bạn có thể thêm Lead mới hoặc chuyển trạng thái từ tab khác sang đây.
+                  </p>
+                </td>
+              </tr>
+            ) : (
+              unpinnedLeads.map((lead) => renderLeadRow(lead, false))
             )}
           </tbody>
         </table>

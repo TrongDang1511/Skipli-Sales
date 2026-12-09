@@ -19,6 +19,14 @@ export type LeadStatus =
 
 export type LeadSource = 'IN' | 'AI';
 
+export interface AdditionalOwner {
+  name?: string;         // Tên Owner phụ (Owner 2, 3, 4...)
+  phone?: string;        // SĐT hiển thị chuẩn Mỹ
+  cleanPhone?: string;   // 10 chữ số phẳng để tìm kiếm & quét trùng
+  email?: string;        // Email liên hệ riêng
+  facebookUrl?: string;  // Link Facebook cá nhân
+}
+
 export interface Lead {
   id: string;                      // Document UID ngẫu nhiên trong Firestore
   leadCustomId: string;            // Mã định danh hiển thị theo nguồn (VD: "IN-1001", "AI-1001")
@@ -33,6 +41,8 @@ export interface Lead {
   cleanOwnerPhone?: string;        // 10 chữ số phẳng của SĐT chủ nhà hàng (quét chống trùng chéo)
   ownerEmail?: string;             // Địa chỉ email liên hệ của quán hoặc chủ quán (Tùy chọn)
   ownerFacebookUrl?: string;       // Đường dẫn Facebook cá nhân của chủ quán (Tùy chọn)
+  additionalOwners?: AdditionalOwner[];    // Danh sách các Owner bổ sung (Owner 2, 3, 4...)
+  additionalOwnerPhones?: string[];       // Mảng 10 chữ số phẳng để Firestore index array-contains <20ms
   websiteUrl?: string;             // Đường dẫn Website chính thức của nhà hàng (Tùy chọn)
   googleMapsUrl?: string;          // Đường dẫn định vị Google Maps để xem hình ảnh, vị trí quán (Tùy chọn)
   facebookUrl?: string;            // Đường dẫn Fanpage Facebook của nhà hàng (Tùy chọn)

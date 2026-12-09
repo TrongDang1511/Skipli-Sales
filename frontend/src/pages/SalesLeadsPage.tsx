@@ -2,7 +2,7 @@
  * ==============================================================================
  * DỰ ÁN: SKIPLI SALES INTERNAL CRM
  * FILE: frontend/src/pages/SalesLeadsPage.tsx
- * PHÂN LOẠI: PAGE COMPONENT (TRANG CHUYÊN SÂU QUẢN LÝ LEADS NHÀ HÀNG)
+ * PHÂN LOẠI: PAGE COMPONENT (TRANG CHUYÊN SÂU QUẢN LÝ Customer List)
  * VAI TRÒ: Tuyến Đường /workspace/leads - 4 Thẻ KPI Tóm Tắt, LeadDataTable Thực Chiến & QuickAddLeadModal
  * ==============================================================================
  */

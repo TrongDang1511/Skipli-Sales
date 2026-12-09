@@ -18,7 +18,7 @@ import {
   UpdateLeadRequestDto,
   FOLLOW_UP_STATUSES,
 } from '../dtos';
-import { Lead, LeadStatus } from '../models/lead.model';
+import { Lead, LeadStatus, AdditionalOwner } from '../models/lead.model';
 import { LeadNote } from '../models/lead-note.model';
 import { AuthRequest } from '../middlewares/auth.middleware';
 
@@ -110,9 +110,69 @@ export class LeadService {
       };
       if (lead.cleanPhone) duplicates[lead.cleanPhone] = info;
       if (lead.cleanOwnerPhone) duplicates[lead.cleanOwnerPhone] = info;
+      if (Array.isArray(lead.additionalOwnerPhones)) {
+        lead.additionalOwnerPhones.forEach((p) => {
+          if (p) duplicates[p] = info;
+        });
+      }
     });
 
     return { duplicates };
+  }
+
+  /**
+   * Helper nội bộ: Chuẩn hóa danh sách Owner bổ sung (Owner 2, 3, 4...)
+   * và kiểm tra trùng SĐT nội bộ lẫn trùng chéo toàn Database.
+   */
+  private async normalizeAndValidateAdditionalOwners(
+    rawOwners: Array<{ name?: string; phone?: string; email?: string; facebookUrl?: string }>,
+    primaryPhones: string[],
+    excludeLeadId?: string
+  ): Promise<{
+    additionalOwners: AdditionalOwner[];
+    additionalOwnerPhones: string[];
+  }> {
+    const seenPhones = new Set(primaryPhones.filter((p) => p.length >= 10));
+    const additionalOwners: AdditionalOwner[] = [];
+    const additionalOwnerPhones: string[] = [];
+
+    for (let i = 0; i < rawOwners.length; i++) {
+      const item = rawOwners[i];
+      const ownerLabel = `Owner ${i + 2}`;
+      const rawPhone = (item.phone || '').trim();
+      const cleanPhone = rawPhone ? this.extractCleanPhone(rawPhone) : '';
+
+      if (rawPhone !== '' && cleanPhone.length < 10) {
+        throw new Error(`Số điện thoại của ${ownerLabel} phải có ít nhất 10 chữ số!`);
+      }
+
+      if (cleanPhone.length >= 10) {
+        if (seenPhones.has(cleanPhone)) {
+          throw new Error(
+            `Số điện thoại ${rawPhone} (${ownerLabel}) bị trùng lặp ngay trong nhà hàng này!`
+          );
+        }
+        seenPhones.add(cleanPhone);
+
+        const existing = await this.leadRepo.findByCleanPhoneOrOwnerPhone(cleanPhone);
+        if (existing && existing.id !== excludeLeadId) {
+          throw new Error(
+            `SĐT ${rawPhone} (${ownerLabel}) đã trùng với nhà hàng "${existing.restaurantName}" (Do ${existing.assignedName} phụ trách)!`
+          );
+        }
+        additionalOwnerPhones.push(cleanPhone);
+      }
+
+      additionalOwners.push({
+        name: (item.name || '').trim(),
+        phone: rawPhone,
+        cleanPhone,
+        email: (item.email || '').trim(),
+        facebookUrl: (item.facebookUrl || '').trim(),
+      });
+    }
+
+    return { additionalOwners, additionalOwnerPhones };
   }
 
   /**
@@ -150,6 +210,13 @@ export class LeadService {
       }
     }
 
+    // 2.1 Chuẩn hóa và kiểm tra trùng chéo các Owner bổ sung (Owner 2, 3, 4...)
+    const { additionalOwners, additionalOwnerPhones } =
+      await this.normalizeAndValidateAdditionalOwners(dto.additionalOwners || [], [
+        cleanPhone,
+        cleanOwnerPhone,
+      ]);
+
     // 3. Sinh mã định danh theo nguồn tạo: IN-xxxx (nhập tay) hoặc AI-xxxx (AI quét)
     // Nếu Admin tạo -> mặc định chưa phân công để Admin tự bàn giao sau
     const isAdminCreator = currentUser.role === 'ADMIN';
@@ -172,6 +239,8 @@ export class LeadService {
       cleanOwnerPhone,
       ownerEmail: dto.ownerEmail || '',
       ownerFacebookUrl: dto.ownerFacebookUrl || '',
+      additionalOwners,
+      additionalOwnerPhones,
       websiteUrl: dto.websiteUrl || '',
       googleMapsUrl: dto.googleMapsUrl || '',
       facebookUrl: dto.facebookUrl || '',
@@ -535,6 +604,22 @@ export class LeadService {
           updates.cleanOwnerPhone = newOwnerClean;
         }
       }
+    }
+
+    // Nếu có cập nhật danh sách Owner bổ sung (Owner 2, 3, 4...) -> chuẩn hóa & kiểm tra trùng chéo
+    if (dto.additionalOwners !== undefined) {
+      const effectiveCleanHotline = updates.cleanPhone || lead.cleanPhone;
+      const effectiveCleanOwnerPhone =
+        updates.cleanOwnerPhone !== undefined
+          ? updates.cleanOwnerPhone
+          : lead.cleanOwnerPhone || '';
+      const normalized = await this.normalizeAndValidateAdditionalOwners(
+        dto.additionalOwners,
+        [effectiveCleanHotline, effectiveCleanOwnerPhone],
+        id
+      );
+      updates.additionalOwners = normalized.additionalOwners;
+      updates.additionalOwnerPhones = normalized.additionalOwnerPhones;
     }
 
     // Ghi nhận mốc thời gian chuyển status để xếp các lead mới chuyển lên đầu Sheet (Follow-Up / Closed)

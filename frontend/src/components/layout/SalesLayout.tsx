@@ -32,13 +32,13 @@ export const SalesLayout: React.FC = () => {
       items: [
         {
           id: 'my-leads',
-          label: 'Leads Của Tôi',
+          label: 'Customer List',
           path: '/workspace/leads',
           icon: Building2,
           isActive:
             location.pathname.startsWith('/workspace/leads') ||
             location.pathname.startsWith('/leads'),
-          badgeText: `${leadsCount} leads`,
+          badgeText: `${leadsCount}`,
           badgeTone: 'sky',
         },
       ],

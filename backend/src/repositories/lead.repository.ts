@@ -67,6 +67,14 @@ export class LeadRepository {
         return ownerSnap.docs[0].data() as Lead;
       }
 
+      const extraOwnerSnap = await leadsRef
+        .where('additionalOwnerPhones', 'array-contains', input)
+        .limit(1)
+        .get();
+      if (!extraOwnerSnap.empty) {
+        return extraOwnerSnap.docs[0].data() as Lead;
+      }
+
       return null;
     }
 
@@ -77,9 +85,10 @@ export class LeadRepository {
     const foundMap = new Map<string, Lead>();
     for (let i = 0; i < uniquePhones.length; i += 30) {
       const chunk = uniquePhones.slice(i, i + 30);
-      const [hotlineSnap, ownerSnap] = await Promise.all([
+      const [hotlineSnap, ownerSnap, extraOwnerSnap] = await Promise.all([
         leadsRef.where('cleanPhone', 'in', chunk).get(),
         leadsRef.where('cleanOwnerPhone', 'in', chunk).get(),
+        leadsRef.where('additionalOwnerPhones', 'array-contains-any', chunk).get(),
       ]);
 
       hotlineSnap.docs.forEach((doc) => {
@@ -87,6 +96,10 @@ export class LeadRepository {
         foundMap.set(data.id, data);
       });
       ownerSnap.docs.forEach((doc) => {
+        const data = doc.data() as Lead;
+        foundMap.set(data.id, data);
+      });
+      extraOwnerSnap.docs.forEach((doc) => {
         const data = doc.data() as Lead;
         foundMap.set(data.id, data);
       });
@@ -212,7 +225,7 @@ export class LeadRepository {
       allLeads = allLeads.filter((l) => l.state?.toUpperCase() === state.toUpperCase());
     }
 
-    // Tìm kiếm trong bộ nhớ (hỗ trợ tìm theo tên quán, Hotline, SĐT chủ quán, tên chủ quán hoặc mã lead)
+    // Tìm kiếm trong bộ nhớ (hỗ trợ tìm theo tên quán, Hotline, SĐT chủ quán, Owner phụ, tên chủ quán hoặc mã lead)
     if (search && search.trim() !== '') {
       const keyword = search.toLowerCase().trim();
       const digitsKeyword = keyword.replace(/\D/g, '');
@@ -224,8 +237,18 @@ export class LeadRepository {
           (l.hotline && l.hotline.toLowerCase().includes(keyword)) ||
           (l.ownerPhone && l.ownerPhone.toLowerCase().includes(keyword)) ||
           (digitsKeyword.length >= 3 &&
-            (l.cleanPhone?.includes(digitsKeyword) || l.cleanOwnerPhone?.includes(digitsKeyword))) ||
+            (l.cleanPhone?.includes(digitsKeyword) ||
+              l.cleanOwnerPhone?.includes(digitsKeyword) ||
+              l.additionalOwnerPhones?.some((p) => p.includes(digitsKeyword)))) ||
           (l.ownerName && l.ownerName.toLowerCase().includes(keyword)) ||
+          Boolean(
+            l.additionalOwners?.some(
+              (o) =>
+                (o.name && o.name.toLowerCase().includes(keyword)) ||
+                (o.phone && o.phone.toLowerCase().includes(keyword)) ||
+                (o.email && o.email.toLowerCase().includes(keyword))
+            )
+          ) ||
           l.leadCustomId.toLowerCase().includes(keyword)
       );
     }

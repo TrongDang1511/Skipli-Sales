@@ -9,6 +9,23 @@
 
 import { z } from 'zod';
 
+export const AdditionalOwnerSchema = z.object({
+  name: z.string().trim().optional().default(''),
+  phone: z.string().trim().optional().default(''),
+  email: z
+    .string()
+    .trim()
+    .email('Email của Owner bổ sung không đúng định dạng!')
+    .optional()
+    .or(z.literal('')),
+  facebookUrl: z
+    .string()
+    .trim()
+    .url('Đường dẫn Facebook của Owner bổ sung không hợp lệ!')
+    .optional()
+    .or(z.literal('')),
+});
+
 export const CreateLeadRequestSchema = z.object({
   // 3 TRƯỜNG BẮT BUỘC CỐT LÕI (REQUIRED)
   restaurantName: z
@@ -38,6 +55,19 @@ export const CreateLeadRequestSchema = z.object({
     .url('Đường dẫn Facebook chủ quán không hợp lệ!')
     .optional()
     .or(z.literal('')),
+  additionalOwners: z
+    .array(AdditionalOwnerSchema)
+    .optional()
+    .transform((list) => {
+      if (!list) return undefined;
+      return list.filter(
+        (item) =>
+          item.name.trim() !== '' ||
+          item.phone.trim() !== '' ||
+          (item.email || '').trim() !== '' ||
+          (item.facebookUrl || '').trim() !== ''
+      );
+    }),
   websiteUrl: z
     .string()
     .trim()
